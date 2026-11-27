@@ -70,7 +70,9 @@ example `java -jar order-service/target/order-service-0.1.0-SNAPSHOT.jar`.
 | `EUREKA_URL` | `http://localhost:8761/eureka/` | registry address |
 | `CONFIG_SEARCH_LOCATIONS` | the packaged `config/repo/` folder | config server only. To edit without rebuilding give both entries: `file:<repo>/config/repo/shared/,file:<repo>/config/repo/{application}/` |
 | `LOG_LEVEL`, `APP_LOG_LEVEL` | `INFO` | log levels, applied through the config server |
-| `EUREKA_FETCH_SECONDS`, `EUREKA_RENEWAL_SECONDS`, `EUREKA_EXPIRATION_SECONDS`, `EUREKA_PREFER_IP` | `5`, `10`, `30`, `true` | registry client tuning, applied through the config server |
+| `EUREKA_FETCH_SECONDS`, `EUREKA_RENEWAL_SECONDS`, `EUREKA_EXPIRATION_SECONDS`, `EUREKA_PREFER_IP` | `5`, `10`, `30`, `false` | registry client tuning, applied through the config server |
+| `SERVER_ADDRESS` | `127.0.0.1` | interface each application listens on; containers use `0.0.0.0` |
+| `EUREKA_INSTANCE_HOSTNAME` | `localhost` | name registered for others to reach the application |
 
 Shared settings are in `config/repo/shared/application.yml`, per-service settings
 in `config/repo/<service>/application.yml`; the latter win. They are copied into
@@ -80,3 +82,20 @@ also starts without the two platform servers, using its own defaults.
 Keep those files two levels below `config/`: Spring Boot loads
 `./config/application.yml` and `./config/*/application.yml` from the working
 directory by itself, which would bypass the config server.
+
+## Calling the API
+Everything public goes through the gateway on port 8080. Every response carries
+`X-Correlation-Id`. Nothing outside these routes is forwarded:
+
+| Path | Service |
+|---|---|
+| `/api/v1/menu/**`, `/api/v1/orders/**`, `/api/v1/table-sessions/**` | order-service |
+| `/api/v1/payments/**`, `POST /api/v1/webhooks/stripe` | payment-service |
+| `/api/v1/kitchen/**` | kitchen-service |
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ORDER_SERVICE_URI`, `PAYMENT_SERVICE_URI`, `KITCHEN_SERVICE_URI` | `lb://<service>` | route targets; plain URLs work without Eureka |
+| `GATEWAY_CONNECT_TIMEOUT_MS` | `2000` | time to connect to a service |
+| `GATEWAY_RESPONSE_TIMEOUT` | `10s` | time to wait for its response headers |
+| `GATEWAY_READ_IDLE_TIMEOUT` | `30s` | longest silence while reading the response |

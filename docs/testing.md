@@ -41,8 +41,7 @@ second. In return:
 - **Old containers stay behind** after an image or setting changes. List this
   project's containers with `docker ps --filter label=com.tableflow.test=true` and
   remove them by name.
-- **They listen on all network interfaces** with test credentials, unlike the
-  Compose services. Remove them on an untrusted network.
+- **They keep test credentials**, so their ports are published on 127.0.0.1 only.
 
 Only the Maven property turns reuse off:
 `./mvnw verify -Dtestcontainers.reuse.enable=false`. It overrides the
@@ -87,3 +86,7 @@ var order = anOrder().forRestaurant(restaurantId).withLine(anOrderLine().quantit
 ## Naming and style
 `methodName_condition_expectedResult`, AssertJ only, Awaitility for anything
 asynchronous, no `Thread.sleep`.
+
+## "Unresolved compilation problem" in a test
+An IDE compiler wrote into `target/` (the VS Code Java extension does this) and
+Maven reused its class files. Run the build with `clean`.

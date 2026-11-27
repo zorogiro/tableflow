@@ -6,6 +6,8 @@ spring:
 
 server:
   port: ${SERVER_PORT:8761}
+  # Loopback unless told otherwise: containers and deployments set 0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   shutdown: graceful
 
 management:

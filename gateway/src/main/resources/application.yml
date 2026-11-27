@@ -9,11 +9,42 @@ spring:
       fail-fast: ${CONFIG_FAIL_FAST:false}
       request-connect-timeout: ${CONFIG_CONNECT_TIMEOUT_MS:2000}
       request-read-timeout: ${CONFIG_READ_TIMEOUT_MS:5000}
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            # Every proxied call has a limit. Long-lived streams will need their own route setting.
+            connect-timeout: ${GATEWAY_CONNECT_TIMEOUT_MS:2000}
+            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:10s}
+            pool:
+              # Below the services keep-alive, so a connection they closed is not reused.
+              max-idle-time: 15s
+          # Only these paths are forwarded. Targets default to discovery and can be plain URLs.
+          routes:
+            - id: order-service
+              uri: ${ORDER_SERVICE_URI:lb://order-service}
+              predicates:
+                - Path=/api/v1/menu/**,/api/v1/orders/**,/api/v1/table-sessions/**
+            - id: payment-service
+              uri: ${PAYMENT_SERVICE_URI:lb://payment-service}
+              predicates:
+                - Path=/api/v1/payments/**
+            - id: payment-webhooks
+              uri: ${PAYMENT_SERVICE_URI:lb://payment-service}
+              predicates:
+                - Path=/api/v1/webhooks/stripe
+                - Method=POST
+            - id: kitchen-service
+              uri: ${KITCHEN_SERVICE_URI:lb://kitchen-service}
+              predicates:
+                - Path=/api/v1/kitchen/**
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
 
 server:
   port: ${SERVER_PORT:8080}
+  # Loopback unless told otherwise: containers and deployments set 0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   shutdown: graceful
 
 management:
@@ -27,6 +58,9 @@ management:
         enabled: true
 
 eureka:
+  instance:
+    # The address other applications use to reach this one. It must match server.address.
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
@@ -34,3 +68,8 @@ eureka:
       connect-timeout: ${EUREKA_CONNECT_TIMEOUT_MS:2000}
       connect-request-timeout: ${EUREKA_CONNECT_TIMEOUT_MS:2000}
       socket-timeout: ${EUREKA_READ_TIMEOUT_MS:5000}
+
+tableflow:
+  gateway:
+    # Longest silence while reading a service's response. Keep above the response timeout.
+    read-idle-timeout: ${GATEWAY_READ_IDLE_TIMEOUT:30s}

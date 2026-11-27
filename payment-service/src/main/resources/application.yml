@@ -14,6 +14,8 @@ spring:
 
 server:
   port: ${SERVER_PORT:8082}
+  # Loopback unless told otherwise: containers and deployments set 0.0.0.0.
+  address: ${SERVER_ADDRESS:127.0.0.1}
   shutdown: graceful
 
 management:
@@ -27,6 +29,9 @@ management:
         enabled: true
 
 eureka:
+  instance:
+    # The address other applications use to reach this one. It must match server.address.
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}

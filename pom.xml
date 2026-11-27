@@ -39,10 +39,40 @@
         <archunit.version>1.4.2</archunit.version>
         <!-- Keeps Testcontainers running between builds. Disable with -Dtestcontainers.reuse.enable=false -->
         <testcontainers.reuse.enable>true</testcontainers.reuse.enable>
+
+        <!--
+            Security patches ahead of the Spring Boot and Spring Cloud BOMs, which are the last
+            of their lines. Remove each when the BOMs catch up.
+        -->
+        <tomcat.version>10.1.59</tomcat.version>
+        <netty.version>4.1.137.Final</netty.version>
+        <jackson-bom.version>2.21.7</jackson-bom.version>
+        <httpcore5.version>5.4.3</httpcore5.version>
+        <httpclient5.version>5.6.3</httpclient5.version>
+        <httpclient.version>4.5.14</httpclient.version>
+        <log4j2.version>2.25.5</log4j2.version>
+        <freemarker.version>2.3.35</freemarker.version>
+        <bouncycastle.version>1.85</bouncycastle.version>
+        <guava.version>33.7.2-jre</guava.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${bouncycastle.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents</groupId>
+                <artifactId>httpclient</artifactId>
+                <version>${httpclient.version}</version>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>

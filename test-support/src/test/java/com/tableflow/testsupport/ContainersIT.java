@@ -2,6 +2,7 @@ package com.tableflow.testsupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.dockerjava.api.model.Ports;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
+import org.testcontainers.containers.GenericContainer;
 
 @SpringBootTest(
     classes = ContainersTestApplication.class,
@@ -27,6 +29,24 @@ class ContainersIT {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private KafkaTemplate<Object, Object> kafka;
   @Autowired private ConsumerFactory<Object, Object> consumers;
+  @Autowired private List<GenericContainer<?>> containers;
+
+  @Test
+  void containerConfigurations_imported_publishPortsOnLoopbackOnly() {
+    assertThat(containers).hasSize(2).allSatisfy(ContainersIT::assertLoopbackOnly);
+  }
+
+  private static void assertLoopbackOnly(GenericContainer<?> container) {
+    var bindings =
+        container.getContainerInfo().getHostConfig().getPortBindings().getBindings().values();
+    assertThat(bindings)
+        .isNotEmpty()
+        .allSatisfy(
+            ofOnePort ->
+                assertThat(ofOnePort)
+                    .extracting(Ports.Binding::getHostIp)
+                    .containsOnly("127.0.0.1"));
+  }
 
   @Test
   void postgresConfiguration_imported_connectsToDatabaseNamedAfterTheApplication() {

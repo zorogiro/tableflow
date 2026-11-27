@@ -9,7 +9,8 @@ eureka:
     # Health propagation (healthcheck.enabled) stays off: it registers a starting service as
     # DOWN and makes its own health answer 503 until the registry catches up. See ADR 0005.
   instance:
-    prefer-ip-address: ${EUREKA_PREFER_IP:true}
+    prefer-ip-address: ${EUREKA_PREFER_IP:false}
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
     instance-id: ${spring.application.name}:${random.uuid}
     lease-renewal-interval-in-seconds: ${EUREKA_RENEWAL_SECONDS:10}
     lease-expiration-duration-in-seconds: ${EUREKA_EXPIRATION_SECONDS:30}

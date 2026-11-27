@@ -27,6 +27,7 @@ public class KafkaTestConfiguration {
     // Replaces the default command to cut broker memory from 1G, for the 8 GB machine.
     return new RedpandaContainer(IMAGE)
         .withCommand("redpanda", "start", "--mode=dev-container", "--smp=1", "--memory=" + MEMORY)
+        .withCreateContainerCmdModifier(LoopbackPorts::bind)
         .withLabel(TestContainerLabel.KEY, TestContainerLabel.VALUE)
         .withReuse(true);
   }

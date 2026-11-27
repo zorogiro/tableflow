@@ -27,6 +27,7 @@ public class PostgresTestConfiguration {
     String applicationName = environment.getProperty("spring.application.name", "tableflow");
     return new PostgreSQLContainer<>(IMAGE)
         .withDatabaseName(applicationName.replace('-', '_'))
+        .withCreateContainerCmdModifier(LoopbackPorts::bind)
         .withLabel(TestContainerLabel.KEY, TestContainerLabel.VALUE)
         .withReuse(true);
   }

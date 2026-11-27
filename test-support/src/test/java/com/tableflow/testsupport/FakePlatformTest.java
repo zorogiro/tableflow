@@ -52,6 +52,20 @@ class FakePlatformTest {
   }
 
   @Test
+  void registryEndpoint_instanceRegistered_listsItAsUp() throws Exception {
+    platform.registerInstance("order-service", 4321);
+
+    var body = send("GET", "/eureka/apps/").body();
+
+    assertThat(JsonPath.<String>read(body, "$.applications.application[0].name"))
+        .isEqualTo("ORDER-SERVICE");
+    assertThat(JsonPath.<String>read(body, "$.applications.application[0].instance[0].status"))
+        .isEqualTo("UP");
+    assertThat(JsonPath.<Integer>read(body, "$.applications.application[0].instance[0].port.$"))
+        .isEqualTo(4321);
+  }
+
+  @Test
   void startClient_extraArgument_reachesTheApplication() {
     platform.serveConfiguration("fake-client", Map.of("greeting", "hello"));
 

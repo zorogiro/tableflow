@@ -11,6 +11,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -24,9 +25,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 public final class FakePlatform implements AutoCloseable {
 
   private static final String REGISTRY_PATH = "/eureka/";
-  private static final String EMPTY_REGISTRY =
-      """
-      {"applications":{"versions__delta":"1","apps__hashcode":"","application":[]}}""";
+  private final Map<String, Integer> instances = new ConcurrentHashMap<>();
 
   private final ObjectMapper json = new ObjectMapper();
   private final Map<String, Map<String, String>> configurations = new ConcurrentHashMap<>();
@@ -63,6 +62,14 @@ public final class FakePlatform implements AutoCloseable {
   /** Sets the properties returned to the named application. */
   public void serveConfiguration(String applicationName, Map<String, String> properties) {
     configurations.put(applicationName, Map.copyOf(properties));
+  }
+
+  /**
+   * Lists one running instance of a service on this machine. Register before the client starts, or
+   * wait for its next registry download.
+   */
+  public void registerInstance(String serviceName, int port) {
+    instances.put(serviceName, port);
   }
 
   /** Every request received, as {@code "METHOD /path"}. */
@@ -109,10 +116,56 @@ public final class FakePlatform implements AutoCloseable {
 
   private void answerRegistry(HttpExchange exchange, String method) throws IOException {
     switch (method) {
-      case "GET" -> respond(exchange, 200, EMPTY_REGISTRY);
+      case "GET" -> respond(exchange, 200, toJson(registry()));
       case "POST" -> exchange.sendResponseHeaders(204, -1);
       default -> exchange.sendResponseHeaders(200, -1);
     }
+  }
+
+  /** The JSON form of {@code GET /eureka/apps}. */
+  private Map<String, Object> registry() {
+    var applications =
+        instances.entrySet().stream()
+            .map(entry -> application(entry.getKey(), entry.getValue()))
+            .toList();
+    return Map.of(
+        "applications",
+        Map.of(
+            "versions__delta",
+            "1",
+            "apps__hashcode",
+            applications.isEmpty() ? "" : "UP_" + applications.size() + "_",
+            "application",
+            applications));
+  }
+
+  private static Map<String, Object> application(String serviceName, int port) {
+    String name = serviceName.toUpperCase(Locale.ROOT);
+    var instance =
+        Map.of(
+            "instanceId",
+            serviceName + ":" + port,
+            "app",
+            name,
+            "hostName",
+            "localhost",
+            "ipAddr",
+            "127.0.0.1",
+            "status",
+            "UP",
+            "vipAddress",
+            serviceName,
+            "port",
+            Map.of("$", port, "@enabled", "true"),
+            "securePort",
+            Map.of("$", 443, "@enabled", "false"),
+            "dataCenterInfo",
+            Map.of(
+                "@class",
+                "com.netflix.appinfo.InstanceInfo$DefaultDataCenterInfo",
+                "name",
+                "MyOwn"));
+    return Map.of("name", name, "instance", List.of(instance));
   }
 
   /** The config server path is {@code /{application}/{profile}[/{label}]}. */
