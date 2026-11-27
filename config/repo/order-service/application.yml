@@ -1,0 +1,4 @@
+# Settings that apply to order-service only.
+logging:
+  level:
+    com.tableflow.order: ${APP_LOG_LEVEL:INFO}

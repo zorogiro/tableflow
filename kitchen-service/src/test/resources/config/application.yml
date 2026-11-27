@@ -1,0 +1,8 @@
+# Tests run without the platform servers. PlatformClientIT turns both back on.
+spring:
+  cloud:
+    config:
+      enabled: false
+eureka:
+  client:
+    enabled: false

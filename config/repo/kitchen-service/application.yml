@@ -1,0 +1,4 @@
+# Settings that apply to kitchen-service only.
+logging:
+  level:
+    com.tableflow.kitchen: ${APP_LOG_LEVEL:INFO}

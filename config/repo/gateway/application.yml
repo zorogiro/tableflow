@@ -1,0 +1,4 @@
+# Settings that apply to gateway only.
+logging:
+  level:
+    com.tableflow.gateway: ${APP_LOG_LEVEL:INFO}

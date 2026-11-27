@@ -1,0 +1,4 @@
+# Settings that apply to payment-service only.
+logging:
+  level:
+    com.tableflow.payment: ${APP_LOG_LEVEL:INFO}

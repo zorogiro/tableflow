@@ -26,3 +26,9 @@ eureka:
     fetch-registry: false
     service-url:
       defaultZone: http://${eureka.instance.hostname}:${server.port}/eureka/
+  server:
+    # Local development settings: drop stopped instances quickly instead of keeping them
+    # "just in case" (self-preservation), and publish changes within seconds.
+    enable-self-preservation: ${EUREKA_SELF_PRESERVATION:false}
+    eviction-interval-timer-in-ms: ${EUREKA_EVICTION_MS:5000}
+    response-cache-update-interval-ms: ${EUREKA_CACHE_MS:5000}

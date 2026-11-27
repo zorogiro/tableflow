@@ -7,7 +7,9 @@ spring:
     config:
       server:
         native:
-          search-locations: ${CONFIG_SEARCH_LOCATIONS:classpath:/config-repo/}
+          # The root config/repo/ folder, packaged at build time. Override with file: URLs.
+          search-locations: >-
+            ${CONFIG_SEARCH_LOCATIONS:classpath:/config-repo/shared/,classpath:/config-repo/{application}/}
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
 

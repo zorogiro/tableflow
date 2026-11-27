@@ -55,3 +55,28 @@ Postgres reporting unhealthy.
 | config-server | 8888 |
 
 Each application reads `SERVER_PORT`, so set it if a port is already taken.
+
+## Running the applications
+Build once with `./mvnw clean verify`, then start in this order, each in its own
+terminal: `config-server`, `discovery-server`, then the gateway and services, for
+example `java -jar order-service/target/order-service-0.1.0-SNAPSHOT.jar`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CONFIG_SERVER_URL` | `http://localhost:8888` | where clients fetch configuration |
+| `CONFIG_FAIL_FAST` | `false` | `true`: refuse to start without the config server |
+| `CONFIG_CONNECT_TIMEOUT_MS`, `CONFIG_READ_TIMEOUT_MS` | `2000`, `5000` | config client timeouts |
+| `EUREKA_CONNECT_TIMEOUT_MS`, `EUREKA_READ_TIMEOUT_MS` | `2000`, `5000` | registry client timeouts |
+| `EUREKA_URL` | `http://localhost:8761/eureka/` | registry address |
+| `CONFIG_SEARCH_LOCATIONS` | the packaged `config/repo/` folder | config server only. To edit without rebuilding give both entries: `file:<repo>/config/repo/shared/,file:<repo>/config/repo/{application}/` |
+| `LOG_LEVEL`, `APP_LOG_LEVEL` | `INFO` | log levels, applied through the config server |
+| `EUREKA_FETCH_SECONDS`, `EUREKA_RENEWAL_SECONDS`, `EUREKA_EXPIRATION_SECONDS`, `EUREKA_PREFER_IP` | `5`, `10`, `30`, `true` | registry client tuning, applied through the config server |
+
+Shared settings are in `config/repo/shared/application.yml`, per-service settings
+in `config/repo/<service>/application.yml`; the latter win. They are copied into
+the config server jar at build time. Never put secrets there. A single service
+also starts without the two platform servers, using its own defaults.
+
+Keep those files two levels below `config/`: Spring Boot loads
+`./config/application.yml` and `./config/*/application.yml` from the working
+directory by itself, which would bypass the config server.

@@ -1,6 +1,14 @@
 spring:
   application:
     name: kitchen-service
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+  cloud:
+    config:
+      # Set to true in deployments: refuse to start without central configuration.
+      fail-fast: ${CONFIG_FAIL_FAST:false}
+      request-connect-timeout: ${CONFIG_CONNECT_TIMEOUT_MS:2000}
+      request-read-timeout: ${CONFIG_READ_TIMEOUT_MS:5000}
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
 
@@ -17,3 +25,12 @@ management:
     health:
       probes:
         enabled: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    rest-template-timeout:
+      connect-timeout: ${EUREKA_CONNECT_TIMEOUT_MS:2000}
+      connect-request-timeout: ${EUREKA_CONNECT_TIMEOUT_MS:2000}
+      socket-timeout: ${EUREKA_READ_TIMEOUT_MS:5000}
