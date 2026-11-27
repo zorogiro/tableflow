@@ -1,0 +1,110 @@
+# Local development infrastructure, sized for an 8 GB machine (ADR 0004).
+# Usage and required environment variables: docs/local-dev.md
+# Every port is bound to 127.0.0.1: nothing here is reachable from the network.
+name: tableflow
+
+services:
+  postgres:
+    image: postgres:17.12
+    # One server, one database and one owning role per service (database per service).
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=100"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD, see docs/local-dev.md}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?set ORDERS_DB_PASSWORD, see docs/local-dev.md}
+      PAYMENTS_DB_PASSWORD: ${PAYMENTS_DB_PASSWORD:?set PAYMENTS_DB_PASSWORD, see docs/local-dev.md}
+      KITCHEN_DB_PASSWORD: ${KITCHEN_DB_PASSWORD:?set KITCHEN_DB_PASSWORD, see docs/local-dev.md}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP: the temporary server used during first-time init only listens on a socket.
+      # Querying the last database created also catches a half-finished init script.
+      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "kitchen", "-tAc", "select 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    mem_limit: 384m
+
+  redpanda:
+    image: redpandadata/redpanda:v26.2.7
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      # "internal" is for containers on this network, "external" for apps on the host.
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:${KAFKA_PORT:-19092}
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-19092}:19092"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    mem_limit: 768m
+
+  stripe-mock:
+    # Stateless fake of the Stripe API. It never moves money and accepts any test-mode key.
+    image: stripe/stripe-mock:v0.206.0
+    user: nobody
+    ports:
+      - "127.0.0.1:${STRIPE_MOCK_PORT:-12111}:12111"
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "12111"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 128m
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: ["auth"]
+    command: ["start-dev"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      # Empty default so that the other services start without it; checked at startup below.
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx384m"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        if [ -z "$$KC_BOOTSTRAP_ADMIN_PASSWORD" ]; then
+          echo "Set KEYCLOAK_ADMIN_PASSWORD to use the auth profile (docs/local-dev.md)" >&2
+          exit 1
+        fi
+        exec /opt/keycloak/bin/kc.sh "$$@"
+      - kc
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    healthcheck:
+      # The image has no curl or wget; bash can speak HTTP to the management port.
+      test:
+        - CMD
+        - /bin/bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    mem_limit: 768m
+
+volumes:
+  postgres-data:
+  redpanda-data:
