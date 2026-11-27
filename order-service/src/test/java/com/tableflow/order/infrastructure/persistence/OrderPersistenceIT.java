@@ -113,7 +113,7 @@ class OrderPersistenceIT {
     assertThat(sessions.findByIdAndRestaurantId(session.id(), other.id())).isEmpty();
     assertThat(sessions.findByRestaurantIdAndTableIdAndClosedAtIsNull(other.id(), table.id()))
         .isEmpty();
-    assertThat(menu.findByRestaurantIdAndIdIn(other.id(), List.of(soup.id()))).isEmpty();
+    assertThat(menu.findForOrdering(other.id(), List.of(soup.id()))).isEmpty();
   }
 
   @Test
@@ -131,12 +131,11 @@ class OrderPersistenceIT {
   }
 
   @Test
-  void findByRestaurantIdAndIdIn_mixOfKnownAndUnknownIds_returnsTheKnownOnes() {
+  void findForOrdering_mixOfKnownAndUnknownIds_returnsTheKnownOnes() {
     reload();
 
     var found =
-        menu.findByRestaurantIdAndIdIn(
-            restaurant.id(), List.of(soup.id(), beer.id(), UUID.randomUUID()));
+        menu.findForOrdering(restaurant.id(), List.of(soup.id(), beer.id(), UUID.randomUUID()));
 
     assertThat(found).extracting(MenuItem::id).containsExactlyInAnyOrder(soup.id(), beer.id());
   }

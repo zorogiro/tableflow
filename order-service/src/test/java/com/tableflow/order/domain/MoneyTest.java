@@ -66,6 +66,12 @@ class MoneyTest {
         .isInstanceOf(BusinessRuleException.class);
   }
 
+  @ParameterizedTest
+  @CsvSource({"0, 0", "0.05, 5", "12, 1200", "9999999999.99, 999999999999"})
+  void minorUnits_anyAmount_countsCents(String amount, long cents) {
+    assertThat(Money.of(amount, EUR).minorUnits()).isEqualTo(cents);
+  }
+
   @Test
   void times_quantity_multiplies() {
     assertThat(Money.of("3.35", EUR).times(3)).isEqualTo(Money.of("10.05", EUR));

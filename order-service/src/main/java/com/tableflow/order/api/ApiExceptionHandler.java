@@ -1,5 +1,6 @@
 package com.tableflow.order.api;
 
+import com.tableflow.order.application.IdempotencyKeyReusedException;
 import com.tableflow.order.application.InvalidTableCodeException;
 import com.tableflow.order.application.NoOpenSessionException;
 import com.tableflow.order.application.ResourceNotFoundException;
@@ -57,6 +58,16 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<Object> businessRule(BusinessRuleException error, WebRequest request) {
     return problem(
         error, HttpStatus.UNPROCESSABLE_ENTITY, "business-rule", error.getMessage(), request);
+  }
+
+  @ExceptionHandler(IdempotencyKeyReusedException.class)
+  ResponseEntity<Object> keyReused(IdempotencyKeyReusedException error, WebRequest request) {
+    return problem(
+        error,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        "idempotency-key-reused",
+        error.getMessage(),
+        request);
   }
 
   @ExceptionHandler(StaleVersionException.class)

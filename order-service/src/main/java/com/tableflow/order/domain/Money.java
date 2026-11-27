@@ -48,6 +48,11 @@ public record Money(BigDecimal amount, Currency currency) {
     return new Money(amount.add(other.amount), currency);
   }
 
+  /** The amount in cents, as events carry it. */
+  public long minorUnits() {
+    return amount.movePointRight(SCALE).longValueExact();
+  }
+
   public Money times(int quantity) {
     return new Money(amount.multiply(BigDecimal.valueOf(quantity)), currency);
   }

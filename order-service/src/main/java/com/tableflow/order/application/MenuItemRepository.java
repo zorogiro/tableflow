@@ -21,6 +21,9 @@ public interface MenuItemRepository {
   /** The menu: every item that is not archived. */
   Page<MenuItem> findByRestaurantIdAndArchivedAtIsNull(UUID restaurantId, Pageable page);
 
-  /** The requested items that exist in this restaurant, in one query. */
-  List<MenuItem> findByRestaurantIdAndIdIn(UUID restaurantId, Collection<UUID> ids);
+  /**
+   * The requested items that exist in this restaurant, locked against changes until the current
+   * transaction ends.
+   */
+  List<MenuItem> findForOrdering(UUID restaurantId, Collection<UUID> ids);
 }

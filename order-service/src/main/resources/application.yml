@@ -48,6 +48,8 @@ spring:
     deserialization:
       # Otherwise "station": 1 would silently mean the second station.
       fail-on-numbers-for-enums: true
+      # Otherwise "quantity": 1.9 would silently order one.
+      accept-float-as-int: false
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
 
