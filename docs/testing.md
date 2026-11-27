@@ -73,6 +73,9 @@ A new rule needs a violating fixture in `test-support` proving that it fails.
 - One builder per aggregate, named `<Type>Builder`, in the test sources of the
   module that owns the type, in the same package.
 - Static factory `a<Type>()` / `an<Type>()`; `with<Property>()` methods; `build()`.
+  A type that a test never needs to vary can be a plain factory method.
+- Parts that cannot be defaulted, such as the owning restaurant, are arguments of
+  the factory. An aggregate needing content (an order) requires it to be added.
 - Defaults produce a valid object. A test sets only what it is about.
 - Identifiers default to random values, so tests do not collide in a reused
   database. Time comes from a fixed `Clock`.

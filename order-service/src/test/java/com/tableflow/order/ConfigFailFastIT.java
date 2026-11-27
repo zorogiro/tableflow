@@ -28,7 +28,9 @@ class ConfigFailFastIT {
 
     try (var context =
             platform.startClient(
-                OrderServiceApplication.class, "--EUREKA_URL=" + platform.registryUrl());
+                OrderServiceApplication.class,
+                TestDatabase.ARGUMENT,
+                "--EUREKA_URL=" + platform.registryUrl());
         var http = HttpClient.newHttpClient()) {
       String port = context.getEnvironment().getRequiredProperty("local.server.port");
       var request =

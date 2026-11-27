@@ -22,7 +22,8 @@ class PlatformClientIT {
               "eureka.client.service-url.defaultZone",
               platform.registryUrl()));
 
-      try (var context = platform.startClient(OrderServiceApplication.class)) {
+      try (var context =
+          platform.startClient(OrderServiceApplication.class, TestDatabase.ARGUMENT)) {
         assertThat(context.getEnvironment().getProperty("tableflow.probe"))
             .isEqualTo("from-config-server");
         await()

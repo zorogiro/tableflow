@@ -9,6 +9,41 @@ spring:
       fail-fast: ${CONFIG_FAIL_FAST:false}
       request-connect-timeout: ${CONFIG_CONNECT_TIMEOUT_MS:2000}
       request-read-timeout: ${CONFIG_READ_TIMEOUT_MS:5000}
+  datasource:
+    url: ${ORDERS_DB_URL:jdbc:postgresql://localhost:5432/orders}
+    username: ${ORDERS_DB_USER:orders}
+    # No default: set it in the environment (docs/local-dev.md).
+    password: ${ORDERS_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${ORDERS_DB_POOL_SIZE:10}
+      connection-timeout: ${ORDERS_DB_CONNECTION_TIMEOUT_MS:2000}
+      validation-timeout: 1000
+      data-source-properties:
+        # Seconds. A silent database must not hold a request thread forever.
+        connectTimeout: 5
+        socketTimeout: ${ORDERS_DB_SOCKET_TIMEOUT_SECONDS:30}
+        # Milliseconds, enforced by the server: it stops working when the client gives up.
+        options: >-
+          -c statement_timeout=${ORDERS_DB_STATEMENT_TIMEOUT_MS:5000}
+          -c lock_timeout=${ORDERS_DB_LOCK_TIMEOUT_MS:2000}
+          -c idle_in_transaction_session_timeout=${ORDERS_DB_IDLE_TX_TIMEOUT_MS:10000}
+        reWriteBatchedInserts: true
+  flyway:
+    # A separate connection, so that long migrations are not cut off by the limits above.
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The schema belongs to Flyway; Hibernate only checks that the mapping matches it.
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+      hibernate.jdbc.batch_size: 50
+      hibernate.order_inserts: true
+      # Paging in memory is a mistake, not a fallback.
+      hibernate.query.fail_on_pagination_over_collection_fetch: true
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
 
@@ -27,6 +62,10 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          # Not ready without the database.
+          include: readinessState,db
 
 eureka:
   instance:

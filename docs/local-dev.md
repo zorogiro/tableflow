@@ -99,3 +99,18 @@ Everything public goes through the gateway on port 8080. Every response carries
 | `GATEWAY_CONNECT_TIMEOUT_MS` | `2000` | time to connect to a service |
 | `GATEWAY_RESPONSE_TIMEOUT` | `10s` | time to wait for its response headers |
 | `GATEWAY_READ_IDLE_TIMEOUT` | `30s` | longest silence while reading the response |
+
+## order-service database
+Start the infrastructure first. Compose reads `.env`, but Java applications do
+not: set `ORDERS_DB_PASSWORD` in the terminal that starts order-service, to the
+same value. Flyway creates the schema at startup.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ORDERS_DB_URL` | `jdbc:postgresql://localhost:5432/orders` | database address |
+| `ORDERS_DB_USER` | `orders` | database role |
+| `ORDERS_DB_PASSWORD` | none | its password |
+| `ORDERS_DB_POOL_SIZE` | `10` | connection pool size |
+| `ORDERS_DB_CONNECTION_TIMEOUT_MS` | `2000` | wait for a pooled connection |
+| `ORDERS_DB_SOCKET_TIMEOUT_SECONDS` | `30` | longest wait for a database answer |
+| `ORDERS_DB_STATEMENT_TIMEOUT_MS`, `ORDERS_DB_LOCK_TIMEOUT_MS`, `ORDERS_DB_IDLE_TX_TIMEOUT_MS` | `5000`, `2000`, `10000` | server-side limits (not applied to migrations) |
