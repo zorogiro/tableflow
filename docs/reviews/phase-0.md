@@ -33,7 +33,7 @@ These change a documented design or involve money.
 ## Security audit
 No critical or high findings. Fixed in T05: loopback binding for applications and
 test containers, no exception messages in gateway logs, the `//` crash, patched
-library versions, the `Connection` header strip, quiet handling of disconnects
+library versions, the `Connection` header strip, quiet handling of
 connections aborted before the response starts, and a POST-only webhook route.
 
 | Open item | Tasks |
