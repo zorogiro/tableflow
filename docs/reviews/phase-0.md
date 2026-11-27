@@ -38,7 +38,7 @@ connections aborted before the response starts, and a POST-only webhook route.
 
 | Open item | Tasks |
 |---|---|
-| The config server and registry have no authentication. | T23 |
+| The config server and registry have no authentication. Served settings override each service's own, so whoever controls the config server can replace the token signing key or switch the staff stand-in on. Required before any deployment. | T23 |
 | Services must not trust `X-Restaurant-Id`, `X-User-Id`, `X-HTTP-Method-Override` or `X-Real-IP` from callers; the rate limiter must not key on `X-Real-IP`. | T07, T22, T23 |
 | Spring's own error line can log a query string. Never put tokens in a query (SSE); add a masking log filter. | T16, T17, T24 |
 | Netty logs fragments of undecodable requests, including control characters. | T24 |

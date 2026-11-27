@@ -37,6 +37,7 @@
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
         <archunit.version>1.4.2</archunit.version>
+        <swagger-annotations.version>2.2.55</swagger-annotations.version>
         <!-- Keeps Testcontainers running between builds. Disable with -Dtestcontainers.reuse.enable=false -->
         <testcontainers.reuse.enable>true</testcontainers.reuse.enable>
 

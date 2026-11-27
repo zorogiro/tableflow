@@ -71,6 +71,7 @@ class GatewayRoutingIT {
     "/api/v1/orders, order-service",
     "/api/v1/orders/42, order-service",
     "/api/v1/table-sessions, order-service",
+    "/api/v1/tables/42/code, order-service",
     "/api/v1/payments, payment-service",
     "/api/v1/payments/42/shares, payment-service",
     "/api/v1/kitchen/tickets, kitchen-service"
@@ -186,6 +187,47 @@ class GatewayRoutingIT {
         .exchange()
         .expectStatus()
         .isNotFound();
+
+    assertNothingForwarded();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "GET, /api/v1/payments, payment-service",
+    "POST, /api/v1/webhooks/stripe, payment-service",
+    "GET, /api/v1/kitchen/tickets, kitchen-service"
+  })
+  void route_staffKeyForAnotherService_isStripped(String method, String path, String service) {
+    webClient
+        .method(HttpMethod.valueOf(method))
+        .uri(path)
+        .header("X-Staff-Key", "secret")
+        .exchange()
+        .expectStatus()
+        .isOk();
+
+    assertThat(BACKENDS.get(service).requests().getFirst().staffKey()).isNull();
+  }
+
+  @Test
+  void route_staffKeyForOrderService_isForwarded() {
+    webClient.get().uri("/api/v1/tables/42/code").header("X-Staff-Key", "secret").exchange();
+
+    assertThat(BACKENDS.get("order-service").requests().getFirst().staffKey()).isEqualTo("secret");
+  }
+
+  @Test
+  void route_bodyLargerThanTheLimit_isRefusedWithoutForwarding() {
+    webClient
+        .post()
+        .uri("/api/v1/orders")
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue("x".repeat(300_000))
+        .exchange()
+        .expectStatus()
+        .isEqualTo(413)
+        .expectHeader()
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON);
 
     assertNothingForwarded();
   }

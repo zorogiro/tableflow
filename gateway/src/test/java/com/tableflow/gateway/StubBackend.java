@@ -37,6 +37,7 @@ final class StubBackend implements AutoCloseable {
       String query,
       String correlationId,
       String signature,
+      String staffKey,
       String body) {}
 
   private final String name;
@@ -97,6 +98,7 @@ final class StubBackend implements AutoCloseable {
               uri.getRawQuery(),
               headers.getFirst("X-Correlation-Id"),
               headers.getFirst("Stripe-Signature"),
+              headers.getFirst("X-Staff-Key"),
               new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
       if (uri.getPath().endsWith(UNANSWERED_SUFFIX)) {
         awaitClose();

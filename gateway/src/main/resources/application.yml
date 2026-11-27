@@ -24,18 +24,24 @@ spring:
             - id: order-service
               uri: ${ORDER_SERVICE_URI:lb://order-service}
               predicates:
-                - Path=/api/v1/menu/**,/api/v1/orders/**,/api/v1/table-sessions/**
+                - Path=/api/v1/menu/**,/api/v1/orders/**,/api/v1/table-sessions/**,/api/v1/tables/**
             - id: payment-service
               uri: ${PAYMENT_SERVICE_URI:lb://payment-service}
+              filters:
+                - RemoveRequestHeader=X-Staff-Key
               predicates:
                 - Path=/api/v1/payments/**
             - id: payment-webhooks
               uri: ${PAYMENT_SERVICE_URI:lb://payment-service}
+              filters:
+                - RemoveRequestHeader=X-Staff-Key
               predicates:
                 - Path=/api/v1/webhooks/stripe
                 - Method=POST
             - id: kitchen-service
               uri: ${KITCHEN_SERVICE_URI:lb://kitchen-service}
+              filters:
+                - RemoveRequestHeader=X-Staff-Key
               predicates:
                 - Path=/api/v1/kitchen/**
   lifecycle:
@@ -73,3 +79,5 @@ tableflow:
   gateway:
     # Longest silence while reading a service's response. Keep above the response timeout.
     read-idle-timeout: ${GATEWAY_READ_IDLE_TIMEOUT:30s}
+    # Larger requests are refused before they reach a service. Payment webhooks fit easily.
+    max-request-size: ${GATEWAY_MAX_REQUEST_SIZE:256KB}

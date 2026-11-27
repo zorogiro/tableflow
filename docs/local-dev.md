@@ -89,7 +89,7 @@ Everything public goes through the gateway on port 8080. Every response carries
 
 | Path | Service |
 |---|---|
-| `/api/v1/menu/**`, `/api/v1/orders/**`, `/api/v1/table-sessions/**` | order-service |
+| `/api/v1/menu/**`, `/api/v1/orders/**`, `/api/v1/table-sessions/**`, `/api/v1/tables/**` | order-service |
 | `/api/v1/payments/**`, `POST /api/v1/webhooks/stripe` | payment-service |
 | `/api/v1/kitchen/**` | kitchen-service |
 
@@ -99,6 +99,7 @@ Everything public goes through the gateway on port 8080. Every response carries
 | `GATEWAY_CONNECT_TIMEOUT_MS` | `2000` | time to connect to a service |
 | `GATEWAY_RESPONSE_TIMEOUT` | `10s` | time to wait for its response headers |
 | `GATEWAY_READ_IDLE_TIMEOUT` | `30s` | longest silence while reading the response |
+| `GATEWAY_MAX_REQUEST_SIZE` | `256KB` | largest request body accepted |
 
 ## order-service database
 Start the infrastructure first. Compose reads `.env`, but Java applications do
@@ -114,3 +115,26 @@ same value. Flyway creates the schema at startup.
 | `ORDERS_DB_CONNECTION_TIMEOUT_MS` | `2000` | wait for a pooled connection |
 | `ORDERS_DB_SOCKET_TIMEOUT_SECONDS` | `30` | longest wait for a database answer |
 | `ORDERS_DB_STATEMENT_TIMEOUT_MS`, `ORDERS_DB_LOCK_TIMEOUT_MS`, `ORDERS_DB_IDLE_TX_TIMEOUT_MS` | `5000`, `2000`, `10000` | server-side limits (not applied to migrations) |
+
+## Table tokens and staff stand-in
+order-service refuses to start without a signing key. Generate one with
+`openssl rand -base64 48` and keep it out of the repository.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `TABLE_TOKEN_KEY_ID`, `TABLE_TOKEN_KEY` | none | current signing key: a name and at least 32 characters |
+| `TABLE_TOKEN_PREVIOUS_KEY_ID`, `TABLE_TOKEN_PREVIOUS_KEY` | none | the former key, during a rotation |
+| `TABLE_TOKEN_LIFETIME` | `4h` | validity of a session token |
+| `STAFF_STUB_KEY`, `STAFF_STUB_RESTAURANT_ID` | none | staff stand-in until T22 |
+
+Planned rotation: move the current key to `PREVIOUS`, set a new current key, restart, and
+reprint the table codes before removing the previous key (ADR 0008).
+
+If a key has leaked, do **not** keep it as `PREVIOUS`: set only a new current key
+and reprint every code. Tokens signed with the leaked key then stop working.
+
+Until Keycloak arrives (T22), staff endpoints accept the header `X-Staff-Key`
+with the value of `STAFF_STUB_KEY` (at least 32 characters) and act for the
+restaurant `STAFF_STUB_RESTAURANT_ID`. The service refuses to start with the
+stand-in while listening on anything but loopback.
+No endpoint creates restaurants or tables yet: insert them with SQL.

@@ -78,3 +78,19 @@ eureka:
       connect-timeout: ${EUREKA_CONNECT_TIMEOUT_MS:2000}
       connect-request-timeout: ${EUREKA_CONNECT_TIMEOUT_MS:2000}
       socket-timeout: ${EUREKA_READ_TIMEOUT_MS:5000}
+
+tableflow:
+  table-tokens:
+    lifetime: ${TABLE_TOKEN_LIFETIME:4h}
+    # No defaults: the service refuses to start without a signing key (docs/local-dev.md).
+    current-key:
+      id: ${TABLE_TOKEN_KEY_ID:}
+      secret: ${TABLE_TOKEN_KEY:}
+    # Set during a key rotation, so that tokens signed with the old key still verify.
+    previous-key:
+      id: ${TABLE_TOKEN_PREVIOUS_KEY_ID:}
+      secret: ${TABLE_TOKEN_PREVIOUS_KEY:}
+  # Stand-in for staff login until Keycloak (T22). Off unless both are set. Local use only.
+  staff-stub:
+    key: ${STAFF_STUB_KEY:}
+    restaurant-id: ${STAFF_STUB_RESTAURANT_ID:}

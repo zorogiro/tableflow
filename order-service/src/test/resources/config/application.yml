@@ -6,3 +6,9 @@ spring:
 eureka:
   client:
     enabled: false
+# A new signing key for every test run: no secret is stored in the repository.
+tableflow:
+  table-tokens:
+    current-key:
+      id: test
+      secret: ${random.uuid}${random.uuid}
