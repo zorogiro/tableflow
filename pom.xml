@@ -20,6 +20,7 @@
 
     <modules>
         <module>common-events</module>
+        <module>test-support</module>
         <module>config-server</module>
         <module>discovery-server</module>
         <module>gateway</module>
@@ -35,6 +36,9 @@
         <google-java-format.version>1.35.0</google-java-format.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
+        <archunit.version>1.4.2</archunit.version>
+        <!-- Keeps Testcontainers running between builds. Disable with -Dtestcontainers.reuse.enable=false -->
+        <testcontainers.reuse.enable>true</testcontainers.reuse.enable>
     </properties>
 
     <dependencyManagement>
@@ -51,12 +55,40 @@
                 <artifactId>common-events</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <dependency>
+                <groupId>com.tableflow</groupId>
+                <artifactId>test-support</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
     <build>
         <pluginManagement>
             <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <environmentVariables>
+                            <TESTCONTAINERS_REUSE_ENABLE>${testcontainers.reuse.enable}</TESTCONTAINERS_REUSE_ENABLE>
+                        </environmentVariables>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-failsafe-plugin</artifactId>
+                    <configuration>
+                        <environmentVariables>
+                            <TESTCONTAINERS_REUSE_ENABLE>${testcontainers.reuse.enable}</TESTCONTAINERS_REUSE_ENABLE>
+                        </environmentVariables>
+                    </configuration>
+                </plugin>
                 <plugin>
                     <groupId>com.diffplug.spotless</groupId>
                     <artifactId>spotless-maven-plugin</artifactId>
