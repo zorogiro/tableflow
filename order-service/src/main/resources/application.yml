@@ -44,6 +44,10 @@ spring:
       hibernate.order_inserts: true
       # Paging in memory is a mistake, not a fallback.
       hibernate.query.fail_on_pagination_over_collection_fetch: true
+  jackson:
+    deserialization:
+      # Otherwise "station": 1 would silently mean the second station.
+      fail-on-numbers-for-enums: true
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
 

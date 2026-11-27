@@ -3,6 +3,7 @@ package com.tableflow.order.api;
 import com.tableflow.order.application.InvalidTableCodeException;
 import com.tableflow.order.application.NoOpenSessionException;
 import com.tableflow.order.application.ResourceNotFoundException;
+import com.tableflow.order.application.StaleVersionException;
 import com.tableflow.order.application.TraceId;
 import com.tableflow.order.domain.BusinessRuleException;
 import com.tableflow.order.domain.IllegalStateTransitionException;
@@ -56,6 +57,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<Object> businessRule(BusinessRuleException error, WebRequest request) {
     return problem(
         error, HttpStatus.UNPROCESSABLE_ENTITY, "business-rule", error.getMessage(), request);
+  }
+
+  @ExceptionHandler(StaleVersionException.class)
+  ResponseEntity<Object> staleVersion(StaleVersionException error, WebRequest request) {
+    return problem(error, HttpStatus.CONFLICT, "stale-version", error.getMessage(), request);
   }
 
   /** Another request changed or locked the same data first. Trying again can succeed. */

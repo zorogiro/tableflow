@@ -18,7 +18,8 @@ final class Require {
   static String text(String value, int maxLength, String field) {
     Objects.requireNonNull(value, field);
     String trimmed = value.strip();
-    if (trimmed.isEmpty() || trimmed.length() > maxLength) {
+    // The database cannot store a NUL character at all.
+    if (trimmed.isEmpty() || trimmed.length() > maxLength || trimmed.indexOf('\0') >= 0) {
       throw new BusinessRuleException(
           "%s must contain 1 to %d characters".formatted(field, maxLength));
     }

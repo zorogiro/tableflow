@@ -48,6 +48,12 @@ class MenuAndSessionTest {
   }
 
   @Test
+  void table_labelWithANulCharacter_isRejected() {
+    assertThatThrownBy(() -> DiningTable.of(UUID.randomUUID(), restaurant, "a\0b"))
+        .isInstanceOf(BusinessRuleException.class);
+  }
+
+  @Test
   void table_tooLongLabel_isRejected() {
     var label = "x".repeat(41);
 
@@ -104,6 +110,63 @@ class MenuAndSessionTest {
 
     item.markAvailable();
     assertThat(item.isAvailable()).isTrue();
+  }
+
+  @Test
+  void update_newDetails_replacesEverythingStaffEntered() {
+    var item = aMenuItem(restaurant).build();
+
+    item.update(
+        restaurant,
+        new MenuItem.Details("Tart", null, "Desserts", Money.of("5", EUR), Station.PASTRY));
+
+    assertThat(item.name()).isEqualTo("Tart");
+    assertThat(item.description()).isEmpty();
+    assertThat(item.category()).isEqualTo("Desserts");
+    assertThat(item.price()).isEqualTo(Money.of("5", EUR));
+    assertThat(item.station()).isEqualTo(Station.PASTRY);
+  }
+
+  @Test
+  void update_oneInvalidField_changesNothing() {
+    var item = aMenuItem(restaurant).build();
+    var invalid = new MenuItem.Details("Tart", null, " ", Money.of("5", EUR), Station.PASTRY);
+
+    assertThatThrownBy(() -> item.update(restaurant, invalid))
+        .isInstanceOf(BusinessRuleException.class);
+    assertThat(item.name()).isEqualTo("Soup");
+  }
+
+  @Test
+  void update_throughAnotherRestaurantOrCurrency_isRejected() {
+    var item = aMenuItem(restaurant).build();
+    var euros = new MenuItem.Details("Tart", null, "D", Money.of("5", EUR), Station.PASTRY);
+    var dollars =
+        new MenuItem.Details(
+            "Tart", null, "D", Money.of("5", Currency.getInstance("USD")), Station.PASTRY);
+    var stranger = aRestaurant();
+
+    assertThatThrownBy(() -> item.update(stranger, euros))
+        .isInstanceOf(BusinessRuleException.class);
+    assertThatThrownBy(() -> item.update(restaurant, dollars))
+        .isInstanceOf(BusinessRuleException.class);
+  }
+
+  @Test
+  void archive_item_takesItOffTheMenuForGood() {
+    var item = aMenuItem(restaurant).build();
+    assertThat(item.archivedAt()).isEmpty();
+
+    item.archive(NOW);
+
+    assertThat(item.archivedAt()).contains(NOW);
+    assertThat(item.isAvailable()).isFalse();
+    var details = new MenuItem.Details("Tart", null, "D", Money.of("5", EUR), Station.PASTRY);
+    assertThatThrownBy(item::markAvailable).isInstanceOf(IllegalStateTransitionException.class);
+    assertThatThrownBy(item::markSoldOut).isInstanceOf(IllegalStateTransitionException.class);
+    assertThatThrownBy(() -> item.archive(NOW)).isInstanceOf(IllegalStateTransitionException.class);
+    assertThatThrownBy(() -> item.update(restaurant, details))
+        .isInstanceOf(IllegalStateTransitionException.class);
   }
 
   @Test

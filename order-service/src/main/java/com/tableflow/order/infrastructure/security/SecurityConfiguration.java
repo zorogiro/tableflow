@@ -23,6 +23,7 @@ public class SecurityConfiguration {
   private static final String CUSTOMER = "CUSTOMER";
   private static final String ADMIN = "ADMIN";
   private static final String WAITER = "WAITER";
+  private static final String KITCHEN = "KITCHEN";
 
   @Bean
   SessionPolicy sessionPolicy(TableTokenProperties properties) {
@@ -77,6 +78,18 @@ public class SecurityConfiguration {
                         HttpMethod.GET, "/api/v1/table-sessions/*", "/api/v1/tables/*/session")
                     .hasAnyRole(ADMIN, WAITER)
                     .requestMatchers(HttpMethod.GET, "/api/v1/tables/*/code")
+                    .hasRole(ADMIN)
+                    .requestMatchers(HttpMethod.GET, "/api/v1/menu")
+                    .hasRole(CUSTOMER)
+                    .requestMatchers(HttpMethod.GET, "/api/v1/menu/items", "/api/v1/menu/items/*")
+                    .hasAnyRole(ADMIN, WAITER, KITCHEN)
+                    .requestMatchers(HttpMethod.PUT, "/api/v1/menu/items/*/availability")
+                    .hasAnyRole(ADMIN, KITCHEN)
+                    .requestMatchers(HttpMethod.POST, "/api/v1/menu/items")
+                    .hasRole(ADMIN)
+                    .requestMatchers(HttpMethod.PUT, "/api/v1/menu/items/*")
+                    .hasRole(ADMIN)
+                    .requestMatchers(HttpMethod.DELETE, "/api/v1/menu/items/*")
                     .hasRole(ADMIN)
                     .anyRequest()
                     .denyAll())
