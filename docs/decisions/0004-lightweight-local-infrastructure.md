@@ -42,9 +42,9 @@ For local development and only there:
 - `stripe-mock` is stateless: it validates requests and returns fixed responses.
   It sends no webhooks and cannot simulate declines or idempotency replays. Tests
   must cover those with their own signed payloads and fault injection.
-- `dev-container` mode creates topics automatically, which can hide a missing
-  retry or dead-letter topic or a wrong partition count. Disable it once the
-  services declare their topics.
+- `dev-container` mode turns automatic topic creation on, which can hide a
+  missing retry or dead-letter topic or a wrong partition count. Since T10 the
+  health check turns it off, and each producer declares its topics.
 - `dev-container` mode also relaxes disk flushing, so a broker crash can lose
   acknowledged messages. Failure scenarios that depend on broker durability
   cannot be proven on this setup.

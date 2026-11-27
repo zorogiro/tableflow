@@ -7,6 +7,12 @@ task must say how it handles its items.
 ## Needs the owner's decision
 These change a documented design or involve money.
 
+**Decided on 2026-11-27:**
+- Items 1 to 4: an order does not proceed until it is paid in full (ADR 0010,
+  which lists the proposed ways to meet that rule).
+- Item 5: option A. Kafka is left out of readiness for outbox producers; the
+  rule is amended.
+
 | # | Gap | Recommendation | Tasks |
 |---|---|---|---|
 | 1 | `docs/flows/split-the-bill.md` marks the order PAID by re-reading shares in one transaction, but orders and shares live in different services. With a version on each share only, two final shares paid together can both see the other as pending: money taken, order never paid. | payment-service locks one row per order before summing the shares, and writes `payment.completed` to its outbox in that transaction. order-service marks PAID on consuming it. Rewrite the flow document. | T14, T17 |

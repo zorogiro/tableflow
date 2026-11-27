@@ -138,3 +138,19 @@ with the value of `STAFF_STUB_KEY` (at least 32 characters) and act for the
 restaurant `STAFF_STUB_RESTAURANT_ID`. The service refuses to start with the
 stand-in while listening on anything but loopback.
 No endpoint creates restaurants or tables yet: insert them with SQL.
+
+## Kafka and the outbox
+Topics are not created automatically; each producer declares its own.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `KAFKA_BOOTSTRAP_SERVERS` | `localhost:19092` | broker address |
+| `OUTBOX_RELAY_ENABLED` | `true` | publish the outbox |
+| `OUTBOX_POLL_INTERVAL`, `OUTBOX_BATCH_SIZE` | `200ms`, `100` | relay pace |
+| `OUTBOX_SEND_TIMEOUT` | `8s` | time budget of a pass, 100 ms to 30 s; above `max.block.ms` plus `delivery.timeout.ms` |
+| `OUTBOX_RETENTION`, `OUTBOX_CLEANUP_INTERVAL` | `7d`, `1h` | removal of published rows and idempotency records |
+| `KAFKA_TOPIC_PARTITIONS`, `KAFKA_TOPIC_REPLICAS`, `KAFKA_TOPIC_RETENTION` | `3`, `1`, `7d` | declared topics |
+
+The broker's health check switches automatic creation off, including on an
+existing volume. order-service looks for missing topics every
+`OUTBOX_TOPIC_CHECK_INTERVAL` (`30s`), so it may start before Kafka.

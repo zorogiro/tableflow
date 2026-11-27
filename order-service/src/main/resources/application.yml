@@ -44,6 +44,44 @@ spring:
       hibernate.order_inserts: true
       # Paging in memory is a mistake, not a fallback.
       hibernate.query.fail_on_pagination_over_collection_fetch: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    producer:
+      # A row is marked sent only after every in-sync replica has it, and retries inside the
+      # producer cannot duplicate or reorder.
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        # The relay waits inside a database transaction: keep every wait short.
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
+        request.timeout.ms: ${KAFKA_REQUEST_TIMEOUT_MS:3000}
+        delivery.timeout.ms: ${KAFKA_DELIVERY_TIMEOUT_MS:5000}
+        linger.ms: 5
+    admin:
+      # Starting must not depend on Kafka; topics are created when it can be reached.
+      fail-fast: false
+      properties:
+        request.timeout.ms: 3000
+        default.api.timeout.ms: 5000
+  task:
+    scheduling:
+      # The relay, the topic check and the two clean-ups must not wait for each other.
+      pool:
+        size: 4
+      shutdown:
+        await-termination: true
+        await-termination-period: 10s
+  # Spring Boot would read such bodies into memory before security runs; no endpoint uses them.
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
   jackson:
     deserialization:
       # Otherwise "station": 1 would silently mean the second station.
@@ -86,6 +124,19 @@ eureka:
       socket-timeout: ${EUREKA_READ_TIMEOUT_MS:5000}
 
 tableflow:
+  outbox:
+    relay-enabled: ${OUTBOX_RELAY_ENABLED:true}
+    poll-interval: ${OUTBOX_POLL_INTERVAL:200ms}
+    batch-size: ${OUTBOX_BATCH_SIZE:100}
+    # Above max.block.ms plus delivery.timeout.ms.
+    send-timeout: ${OUTBOX_SEND_TIMEOUT:8s}
+    retention: ${OUTBOX_RETENTION:7d}
+    cleanup-interval: ${OUTBOX_CLEANUP_INTERVAL:1h}
+    topic-check-interval: ${OUTBOX_TOPIC_CHECK_INTERVAL:30s}
+    topics:
+      partitions: ${KAFKA_TOPIC_PARTITIONS:3}
+      replicas: ${KAFKA_TOPIC_REPLICAS:1}
+      retention: ${KAFKA_TOPIC_RETENTION:7d}
   table-tokens:
     lifetime: ${TABLE_TOKEN_LIFETIME:4h}
     # No defaults: the service refuses to start without a signing key (docs/local-dev.md).

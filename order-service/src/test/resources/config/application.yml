@@ -6,6 +6,9 @@ spring:
 eureka:
   client:
     enabled: false
+# Most tests need no broker. The relay tests switch both back on.
+tableflow.outbox.relay-enabled: false
+spring.kafka.admin.auto-create: false
 # A new signing key for every test run: no secret is stored in the repository.
 tableflow:
   table-tokens:

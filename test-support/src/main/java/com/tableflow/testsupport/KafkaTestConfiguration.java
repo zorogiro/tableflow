@@ -1,5 +1,8 @@
 package com.tableflow.testsupport;
 
+import com.github.dockerjava.api.command.InspectContainerResponse;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -25,10 +28,40 @@ public class KafkaTestConfiguration {
   @ServiceConnection
   RedpandaContainer kafkaContainer() {
     // Replaces the default command to cut broker memory from 1G, for the 8 GB machine.
-    return new RedpandaContainer(IMAGE)
+    return new StrictTopicsRedpanda()
         .withCommand("redpanda", "start", "--mode=dev-container", "--smp=1", "--memory=" + MEMORY)
         .withCreateContainerCmdModifier(LoopbackPorts::bind)
         .withLabel(TestContainerLabel.KEY, TestContainerLabel.VALUE)
         .withReuse(true);
+  }
+
+  /**
+   * Testcontainers starts Redpanda with automatic topic creation on. Switched off here, so that a
+   * topic nobody declared makes a test fail.
+   */
+  private static final class StrictTopicsRedpanda extends RedpandaContainer {
+
+    private StrictTopicsRedpanda() {
+      super(IMAGE);
+    }
+
+    @Override
+    protected void containerIsStarted(InspectContainerResponse containerInfo, boolean reused) {
+      super.containerIsStarted(containerInfo, reused);
+      try {
+        var result =
+            execInContainer(
+                "rpk", "cluster", "config", "set", "auto_create_topics_enabled", "false");
+        if (result.getExitCode() != 0) {
+          throw new IllegalStateException(
+              "Cannot switch topic auto-creation off: " + result.getStderr());
+        }
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new IllegalStateException(e);
+      }
+    }
   }
 }

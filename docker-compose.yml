@@ -47,7 +47,14 @@ services:
     volumes:
       - redpanda-data:/var/lib/redpanda/data
     healthcheck:
-      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+      # Also switches automatic topic creation off, once: services declare their topics, and a
+      # missing one must fail instead of appearing with defaults. dev-container mode turns it on.
+      test:
+        - CMD-SHELL
+        - >-
+          rpk cluster health | grep -qE 'Healthy:.+true' &&
+          { rpk cluster config get auto_create_topics_enabled | grep -qx false ||
+          rpk cluster config set auto_create_topics_enabled false; }
       interval: 5s
       timeout: 5s
       retries: 20

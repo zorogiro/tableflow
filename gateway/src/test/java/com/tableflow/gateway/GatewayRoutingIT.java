@@ -18,12 +18,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DefaultDataBufferFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.function.BodyInserters;
+import reactor.core.publisher.Flux;
 
 /** Routing through discovery: the gateway's real Eureka client reads a fake registry. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -230,6 +234,24 @@ class GatewayRoutingIT {
         .contentType(MediaType.APPLICATION_PROBLEM_JSON);
 
     assertNothingForwarded();
+  }
+
+  /** A chunked body declares no length, so the limit applies to the bytes as they pass. */
+  @Test
+  void route_chunkedBodyLargerThanTheLimit_isRefused() {
+    var buffers = new DefaultDataBufferFactory();
+    Flux<DataBuffer> chunks = Flux.range(0, 40).map(i -> buffers.wrap(new byte[10_000]));
+
+    webClient
+        .post()
+        .uri("/api/v1/orders")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(BodyInserters.fromDataBuffers(chunks))
+        .exchange()
+        .expectStatus()
+        .isEqualTo(413)
+        .expectHeader()
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON);
   }
 
   @Test

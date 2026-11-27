@@ -9,6 +9,14 @@ spring:
       fail-fast: ${CONFIG_FAIL_FAST:false}
       request-connect-timeout: ${CONFIG_CONNECT_TIMEOUT_MS:2000}
       request-read-timeout: ${CONFIG_READ_TIMEOUT_MS:5000}
+  # Spring Boot would read such bodies into memory before anything checks the caller.
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
   lifecycle:
     timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
 
