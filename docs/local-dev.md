@@ -154,3 +154,31 @@ Topics are not created automatically; each producer declares its own.
 The broker's health check switches automatic creation off, including on an
 existing volume. order-service looks for missing topics every
 `OUTBOX_TOPIC_CHECK_INTERVAL` (`30s`), so it may start before Kafka.
+
+## payment-service
+It needs its database (the same way as order-service: set `PAYMENTS_DB_PASSWORD`
+in its terminal) and Kafka. It may start before order-service has created
+`order.created`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PAYMENTS_DB_URL`, `PAYMENTS_DB_USER` | `jdbc:postgresql://localhost:5432/payments`, `payments` | database; the other `PAYMENTS_DB_*` settings mirror order-service's |
+| `KAFKA_CONSUMER_ATTEMPTS` | `4` | deliveries of a failing record before it is dead-lettered |
+| `KAFKA_RETRY_INITIAL_DELAY`, `KAFKA_RETRY_MULTIPLIER`, `KAFKA_RETRY_MAX_DELAY` | `2s`, `5`, `60s` | growth of the wait between them |
+| `KAFKA_TOPIC_PARTITIONS`, `KAFKA_TOPIC_REPLICAS` | `3`, `1` | retry and dead-letter topics; at least the partitions of the source |
+| `TOPIC_CHECK_INTERVAL` | `30s` | look for missing retry topics |
+| `PROCESSED_EVENT_RETENTION`, `PROCESSED_EVENT_CLEANUP_INTERVAL` | `30d`, `1h` | memory of consumed events; above 21 days, and raise it with the topics' retention |
+
+A database outage longer than the retries (about a minute) dead-letters the events
+that arrive during it. Dead letters can be read, and once the cause is gone sent
+again; only the key and value are copied, so the attempts start afresh:
+
+```sh
+docker compose exec redpanda rpk topic consume order.created.payment-service.dlt \
+  --offset start --num 10
+
+# one record, by its partition and offset
+docker compose exec redpanda sh -c "rpk topic consume \
+  order.created.payment-service.dlt --partitions 0 --offset 0 --num 1 -f '%k\t%v\n' \
+  | rpk topic produce order.created -f '%k\t%v\n'"
+```

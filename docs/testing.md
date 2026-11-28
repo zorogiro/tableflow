@@ -50,6 +50,19 @@ started from an IDE may follow that file instead, depending on whether the IDE
 applies the surefire settings. With reuse off, every distinct cached
 Spring context starts its own containers, which costs memory.
 
+## Consumers
+Services switch the listeners off in tests; a consumer test switches them on and:
+
+- takes a new consumer group per run and `auto-offset-reset=latest`, then waits
+  for every running listener container to be assigned its partitions;
+- declares the consumed topic itself, standing in for its producer;
+- shortens the retry delays (`tableflow.messaging.retry.*`);
+- finds its dead letters by value, as the topic holds those of earlier runs.
+
+`OrderCreatedConsumerIT` in payment-service is the example. Every consumer covers a
+duplicate delivery, an unreadable record that must not block its partition, a
+retried failure, and the events that can arrive out of order for it.
+
 ## Architecture tests
 Each service has an `ArchitectureTest` using `ArchitectureRules` from
 `test-support`:

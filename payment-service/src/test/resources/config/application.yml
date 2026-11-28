@@ -3,6 +3,12 @@ spring:
   cloud:
     config:
       enabled: false
+  # Most tests need no broker. The consumer tests switch both back on.
+  kafka:
+    admin:
+      auto-create: false
+    listener:
+      auto-startup: false
 eureka:
   client:
     enabled: false

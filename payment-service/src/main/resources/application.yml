@@ -9,6 +9,82 @@ spring:
       fail-fast: ${CONFIG_FAIL_FAST:false}
       request-connect-timeout: ${CONFIG_CONNECT_TIMEOUT_MS:2000}
       request-read-timeout: ${CONFIG_READ_TIMEOUT_MS:5000}
+  datasource:
+    url: ${PAYMENTS_DB_URL:jdbc:postgresql://localhost:5432/payments}
+    username: ${PAYMENTS_DB_USER:payments}
+    # No default: set it in the environment (docs/local-dev.md).
+    password: ${PAYMENTS_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${PAYMENTS_DB_POOL_SIZE:10}
+      connection-timeout: ${PAYMENTS_DB_CONNECTION_TIMEOUT_MS:2000}
+      validation-timeout: 1000
+      data-source-properties:
+        # Seconds. A silent database must not hold a thread forever.
+        connectTimeout: 5
+        socketTimeout: ${PAYMENTS_DB_SOCKET_TIMEOUT_SECONDS:30}
+        # Milliseconds, enforced by the server: it stops working when the client gives up.
+        options: >-
+          -c statement_timeout=${PAYMENTS_DB_STATEMENT_TIMEOUT_MS:5000}
+          -c lock_timeout=${PAYMENTS_DB_LOCK_TIMEOUT_MS:2000}
+          -c idle_in_transaction_session_timeout=${PAYMENTS_DB_IDLE_TX_TIMEOUT_MS:10000}
+  flyway:
+    # A separate connection, so that long migrations are not cut off by the limits above.
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+    # A migration waiting for a lock would block every query behind it.
+    init-sqls:
+      - SET lock_timeout = '5s'
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The schema belongs to Flyway; Hibernate only checks that the mapping matches it.
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092}
+    consumer:
+      group-id: ${spring.application.name}
+      # A new group must not skip the events written before it first connected.
+      auto-offset-reset: earliest
+      # Offsets are committed by the listener, after its transaction.
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      max-poll-records: ${KAFKA_MAX_POLL_RECORDS:100}
+      properties:
+        # A topic belongs to its producer: subscribing must not create it.
+        allow.auto.create.topics: false
+    listener:
+      ack-mode: manual_immediate
+    # The producer moves failed records to the retry and dead-letter topics: none may be lost.
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:5000}
+        request.timeout.ms: ${KAFKA_REQUEST_TIMEOUT_MS:5000}
+        delivery.timeout.ms: ${KAFKA_DELIVERY_TIMEOUT_MS:10000}
+        # A failed record is copied with its failure in the headers, so the copy is larger
+        # than the original; a copy that cannot be sent would hold the partition.
+        max.request.size: 4194304
+    admin:
+      # Starting must not depend on Kafka; topics are created when it can be reached.
+      fail-fast: false
+      properties:
+        request.timeout.ms: 3000
+        default.api.timeout.ms: 5000
+  task:
+    scheduling:
+      # Retry back-off, the topic check and the clean-up must not wait for each other.
+      pool:
+        size: 3
+      shutdown:
+        await-termination: true
+        await-termination-period: 10s
   # Spring Boot would read such bodies into memory before anything checks the caller.
   mvc:
     formcontent:
@@ -35,6 +111,10 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          # Not ready without the database.
+          include: readinessState,db
 
 eureka:
   instance:
@@ -47,3 +127,18 @@ eureka:
       connect-timeout: ${EUREKA_CONNECT_TIMEOUT_MS:2000}
       connect-request-timeout: ${EUREKA_CONNECT_TIMEOUT_MS:2000}
       socket-timeout: ${EUREKA_READ_TIMEOUT_MS:5000}
+
+tableflow:
+  messaging:
+    topic-check-interval: ${TOPIC_CHECK_INTERVAL:30s}
+    retry:
+      attempts: ${KAFKA_CONSUMER_ATTEMPTS:4}
+      initial-delay: ${KAFKA_RETRY_INITIAL_DELAY:2s}
+      multiplier: ${KAFKA_RETRY_MULTIPLIER:5}
+      max-delay: ${KAFKA_RETRY_MAX_DELAY:60s}
+      # At least the partitions of the source topics.
+      partitions: ${KAFKA_TOPIC_PARTITIONS:3}
+      replicas: ${KAFKA_TOPIC_REPLICAS:1}
+    processed-events:
+      retention: ${PROCESSED_EVENT_RETENTION:30d}
+      cleanup-interval: ${PROCESSED_EVENT_CLEANUP_INTERVAL:1h}
