@@ -1,6 +1,6 @@
 # 0011. A shared library for the messaging plumbing
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-28
 
 ## Context
