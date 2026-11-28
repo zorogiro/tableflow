@@ -113,6 +113,27 @@ public class Payment {
     transitionTo(PaymentStatus.REFUNDED, now);
   }
 
+  /**
+   * What the processor's report of received money means. It changes nothing: the caller records the
+   * report first, and calls {@link #succeed} only if it is news.
+   */
+  public SettlementOutcome assessSuccess(Money received) {
+    if (status != PaymentStatus.PENDING) {
+      return SettlementOutcome.NEEDS_REFUND;
+    }
+    return total.equals(received) ? SettlementOutcome.APPLIED : SettlementOutcome.AMOUNT_MISMATCH;
+  }
+
+  /**
+   * What the processor's report of a cancelled charge means: the order fails only if the whole
+   * amount was given up while still awaited. It changes nothing, like {@link #assessSuccess}.
+   */
+  public SettlementOutcome assessCancellation(Money cancelled) {
+    return status == PaymentStatus.PENDING && total.equals(cancelled)
+        ? SettlementOutcome.APPLIED
+        : SettlementOutcome.NO_CHANGE;
+  }
+
   /** Whether this payment was opened for exactly these facts of its order. */
   public boolean isFor(UUID table, UUID session, Money amount) {
     return tableId.equals(table) && sessionId.equals(session) && total.equals(amount);

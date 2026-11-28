@@ -10,4 +10,10 @@ public interface PaymentRepository {
   Payment save(Payment payment);
 
   Optional<Payment> findByOrder(UUID restaurantId, UUID orderId);
+
+  /**
+   * The same, locked until the current transaction ends: whoever else asks for it waits, and then
+   * sees what was committed.
+   */
+  Optional<Payment> lockByOrder(UUID restaurantId, UUID orderId);
 }
