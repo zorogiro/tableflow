@@ -9,7 +9,7 @@ memory, and three libraries with advisories.
 |---|---|---|
 | 1 | A fully paid order can be cancelled with no refund: order-service may cancel while payment-service has already completed the payment. payment-service must arbitrate under its per-order lock and refund on a late cancellation; order-service must never silently drop `payment.completed` for a cancelled order. | T14, T17, T19 |
 | 2 | `order.accepted`, `order.ready`, `order.rejected` and `refund.completed` can arrive early or out of order, which the strict state machine rejects. Define for each event and state: apply, jump forward, ignore or defer. Also: the refund that follows a cancellation or expiry (ADR 0010) reaches an order already `CANCELLED`, where `completeRefund` is rejected even in perfect order: make it a no-op there, or do not emit it. | T17, T14, T19 |
-| 3 | `order.cancelled` can reach payment-service before `order.created`: store it, so that no payable payment is opened later. No task produces it yet. Deferred by T11: it needs its own table, as a payment requires a total. | T14 |
+| 3 | `order.cancelled` can reach payment-service before `order.created`: store it, so that no payable payment is opened later. T31 produces it (ADR 0012). Deferred by T11: it needs its own table, as a payment requires a total. | T14 |
 
 ## What T11 must do
 - Declare retry and dead-letter topics, named per consumer, in
