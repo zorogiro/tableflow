@@ -31,11 +31,6 @@ public final class ArchitectureRules {
   private static final String DOMAIN = "domain";
   private static final String INFRASTRUCTURE = "infrastructure";
 
-  /** The only places allowed to send to Kafka: the outbox relay and retry/dead-letter setup. */
-  private static final String OUTBOX = "infrastructure.outbox";
-
-  private static final String RETRY = "infrastructure.retry";
-
   private static final String SPRING_BOOT_APPLICATION =
       "org.springframework.boot.autoconfigure.SpringBootApplication";
 
@@ -59,7 +54,7 @@ public final class ArchitectureRules {
     return Stream.of(
         layersDependInwards(basePackage),
         kafkaOnlyInInfrastructure(basePackage),
-        kafkaProducersOnlyInOutbox(basePackage),
+        noKafkaSenders(basePackage),
         outboundClientsOnlyInInfrastructure(basePackage),
         domainFreeOfWebTypes(basePackage),
         everyClassInALayer(basePackage));
@@ -100,10 +95,11 @@ public final class ArchitectureRules {
   }
 
   /**
-   * Business code writes to the outbox and never publishes (CLAUDE.md rule 1). A Kafka sender
-   * elsewhere in infrastructure could be called through a port, which would bypass the outbox.
+   * A service writes to the outbox and never sends (CLAUDE.md rule 1). The relay and the retry
+   * setup, the only senders, live in common-messaging, so no package of a service is excepted: a
+   * sender anywhere, infrastructure included, could be called through a port and bypass the outbox.
    */
-  public static ArchRule kafkaProducersOnlyInOutbox(String basePackage) {
+  public static ArchRule noKafkaSenders(String basePackage) {
     DescribedPredicate<JavaClass> kafkaSender =
         assignableTo("org.springframework.kafka.core.KafkaOperations")
             .or(assignableTo("org.springframework.kafka.core.ProducerFactory"))
@@ -112,10 +108,10 @@ public final class ArchitectureRules {
             .or(assignableTo("org.springframework.messaging.handler.annotation.SendTo"));
     return noClasses()
         .that()
-        .resideOutsideOfPackages(subPackages(basePackage, OUTBOX), subPackages(basePackage, RETRY))
+        .resideInAPackage(basePackage + "..")
         .should()
         .dependOnClassesThat(kafkaSender)
-        .as("only the outbox relay and retry setup may send to Kafka")
+        .as("no service sends to Kafka itself: events go through the outbox")
         .allowEmptyShould(true);
   }
 

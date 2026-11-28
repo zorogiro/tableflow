@@ -78,15 +78,15 @@ Each service has an `ArchitectureTest` using `ArchitectureRules` from
 |---|---|
 | `layersDependInwards` | `api` → `application` → `domain`; nothing depends on `api` or `infrastructure` |
 | `kafkaOnlyInInfrastructure` | nothing outside `infrastructure` depends on Kafka |
-| `kafkaProducersOnlyInOutbox` | only `infrastructure.outbox` and `infrastructure.retry` may send, `@SendTo` included; business code writes to the outbox |
+| `noKafkaSenders` | no class of a service sends to Kafka, `@SendTo` included; events go through the outbox, and `common-messaging` sends |
 | `outboundClientsOnlyInInfrastructure` | only `infrastructure` uses Stripe, HTTP clients or Feign |
 | `domainFreeOfWebTypes` | no HTTP or servlet types in `domain` |
 | `everyClassInALayer` | every class is in a layer under the service package, except the application class in that package |
 
-These check dependencies between classes. They cannot see reflection, a send
-hidden behind a library that wraps Kafka, or a call into a public sender inside
-`infrastructure.outbox` or `infrastructure.retry`. Keep the sending classes there
-package-private.
+These check dependencies between classes. They cannot see reflection or a send
+hidden behind a library that wraps Kafka. They do not scan `common-messaging`,
+which has its own test that only its retry and outbox packages send, and keeps
+the sending classes package-private.
 
 A new rule needs a violating fixture in `test-support` proving that it fails.
 

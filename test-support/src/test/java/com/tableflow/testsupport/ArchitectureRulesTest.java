@@ -49,12 +49,14 @@ class ArchitectureRulesTest {
                 "DomainUsesSpringKafka",
                 "ViolatingApplication"),
             offenders(
-                ArchitectureRules::kafkaProducersOnlyInOutbox,
+                ArchitectureRules::noKafkaSenders,
                 "SendsWithTemplate",
                 "SendsWithOperations",
                 "BuildsProducer",
                 "SendsWithRawProducer",
                 "SendsViaReplyAnnotation",
+                "SendsFromAnOutboxPackage",
+                "SendsFromARetryPackage",
                 "ViolatingApplication"),
             offenders(
                 ArchitectureRules::outboundClientsOnlyInInfrastructure,
@@ -77,7 +79,7 @@ class ArchitectureRulesTest {
   void rule_cleanPackage_passes(ArchRule rule) {
     JavaClasses classes = importPackages(CLEAN);
 
-    assertThat(classes).hasSizeGreaterThanOrEqualTo(7);
+    assertThat(classes).hasSizeGreaterThanOrEqualTo(6);
     assertThat(rule.evaluate(classes).getFailureReport().getDetails()).isEmpty();
   }
 
