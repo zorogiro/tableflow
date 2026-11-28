@@ -82,6 +82,48 @@ class EventContractTest {
     assertThat(event.lines()).hasSize(2);
   }
 
+  static Stream<Executable> incompletePayments() {
+    return Stream.of(
+        () -> new PaymentCompleted(null, ID, 1300, "EUR"),
+        () -> new PaymentCompleted(ID, null, 1300, "EUR"),
+        // A missing total reads as zero.
+        () -> new PaymentCompleted(ID, ID, 0, "EUR"),
+        () -> new PaymentCompleted(ID, ID, -1, "EUR"),
+        () -> new PaymentCompleted(ID, ID, 1300, null),
+        () -> new PaymentCompleted(ID, ID, 1300, " "),
+        () -> new PaymentFailed(null, ID, PaymentFailed.CANCELLED_AT_PROVIDER),
+        () -> new PaymentFailed(ID, null, PaymentFailed.CANCELLED_AT_PROVIDER),
+        () -> new PaymentFailed(ID, ID, null),
+        () -> new PaymentFailed(ID, ID, " "));
+  }
+
+  @ParameterizedTest
+  @MethodSource("incompletePayments")
+  void paymentEvent_incomplete_cannotBeBuilt(Executable construction) {
+    assertThatThrownBy(construction::execute)
+        .isInstanceOfAny(IllegalArgumentException.class, NullPointerException.class);
+  }
+
+  /** A later producer may add reasons: a consumer built today must still read them. */
+  @Test
+  void paymentFailed_aReasonUnknownToday_isAccepted() {
+    var event = new PaymentFailed(ID, ID, "EXPIRED_SOME_DAY");
+
+    assertThat(event.reason()).isEqualTo("EXPIRED_SOME_DAY");
+  }
+
+  @Test
+  void paymentEvents_areEventsAboutTheirOrder() {
+    UUID order = UUID.randomUUID();
+
+    assertThat(new PaymentCompleted(order, ID, 1300, "EUR"))
+        .isInstanceOfSatisfying(OrderEvent.class, e -> assertThat(e.orderId()).isEqualTo(order));
+    assertThat(new PaymentFailed(order, ID, PaymentFailed.CANCELLED_AT_PROVIDER))
+        .isInstanceOfSatisfying(OrderEvent.class, e -> assertThat(e.orderId()).isEqualTo(order));
+    assertThat(PaymentCompleted.TYPE).isEqualTo("payment.completed");
+    assertThat(PaymentFailed.TYPE).isEqualTo("payment.failed");
+  }
+
   @Test
   void envelope_complete_keepsItsValues() {
     var envelope = new EventEnvelope<>(ID, "order.created", 1, NOW, ID, ID, "payload");
