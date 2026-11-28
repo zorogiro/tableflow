@@ -157,8 +157,26 @@ existing volume. order-service looks for missing topics every
 
 ## payment-service
 It needs its database (the same way as order-service: set `PAYMENTS_DB_PASSWORD`
-in its terminal) and Kafka. It may start before order-service has created
-`order.created`.
+in its terminal), a Stripe test-mode key and Kafka. It may start before
+order-service has created `order.created`.
+
+stripe-mock accepts any test-mode key: for local work set `STRIPE_API_KEY` to
+`sk_test_123`. The start stops on a live key, and on any address other than
+`https://api.stripe.com` or the local mock over HTTP.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `STRIPE_API_KEY` | none | test-mode secret key |
+| `STRIPE_API_BASE` | `http://localhost:12111` | Stripe or the mock |
+| `STRIPE_CONNECT_TIMEOUT`, `STRIPE_READ_TIMEOUT` | `2s`, `10s` | limits of one call |
+| `STRIPE_RETRY_ATTEMPTS`, `STRIPE_RETRY_INITIAL_DELAY` | `3`, `200ms` | repeats after a failed connection |
+| `STRIPE_BREAKER_WINDOW`, `STRIPE_BREAKER_MINIMUM_CALLS`, `STRIPE_BREAKER_FAILURE_RATE`, `STRIPE_BREAKER_OPEN_FOR` | `20`, `10`, `50`, `30s` | when calls stop, and for how long |
+| `STRIPE_BREAKER_SLOW_AFTER`, `STRIPE_BREAKER_SLOW_RATE` | `5s`, `80` | slow calls stop them too |
+
+Do not set the log level of `sun.net.www.protocol.http.HttpURLConnection`: at
+debug it prints the key.
+
+Database, consumer and topic settings:
 
 | Variable | Default | Purpose |
 |---|---|---|

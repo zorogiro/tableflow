@@ -129,6 +129,22 @@ eureka:
       socket-timeout: ${EUREKA_READ_TIMEOUT_MS:5000}
 
 tableflow:
+  stripe:
+    # Test mode only. No default: the service refuses to start without a key (docs/local-dev.md).
+    api-key: ${STRIPE_API_KEY:}
+    api-base: ${STRIPE_API_BASE:http://localhost:12111}
+    connect-timeout: ${STRIPE_CONNECT_TIMEOUT:2s}
+    read-timeout: ${STRIPE_READ_TIMEOUT:10s}
+    retry:
+      attempts: ${STRIPE_RETRY_ATTEMPTS:3}
+      initial-delay: ${STRIPE_RETRY_INITIAL_DELAY:200ms}
+    breaker:
+      window: ${STRIPE_BREAKER_WINDOW:20}
+      minimum-calls: ${STRIPE_BREAKER_MINIMUM_CALLS:10}
+      failure-rate: ${STRIPE_BREAKER_FAILURE_RATE:50}
+      slow-after: ${STRIPE_BREAKER_SLOW_AFTER:5s}
+      slow-rate: ${STRIPE_BREAKER_SLOW_RATE:80}
+      open-for: ${STRIPE_BREAKER_OPEN_FOR:30s}
   messaging:
     topic-check-interval: ${TOPIC_CHECK_INTERVAL:30s}
     retry:
@@ -142,3 +158,9 @@ tableflow:
     processed-events:
       retention: ${PROCESSED_EVENT_RETENTION:30d}
       cleanup-interval: ${PROCESSED_EVENT_CLEANUP_INTERVAL:1h}
+
+logging:
+  level:
+    # At DEBUG the JDK prints the headers of each HTTP request, the Stripe key among them. Named
+    # exactly, so that raising the level of a whole package or of everything leaves it off.
+    sun.net.www.protocol.http.HttpURLConnection: "OFF"
