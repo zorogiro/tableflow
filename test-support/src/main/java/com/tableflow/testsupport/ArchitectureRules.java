@@ -2,6 +2,7 @@ package com.tableflow.testsupport;
 
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.conditions.ArchPredicates.are;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -59,6 +60,7 @@ public final class ArchitectureRules {
         layersDependInwards(basePackage),
         kafkaOnlyInInfrastructure(basePackage),
         kafkaProducersOnlyInOutbox(basePackage),
+        outboundClientsOnlyInInfrastructure(basePackage),
         domainFreeOfWebTypes(basePackage),
         everyClassInALayer(basePackage));
   }
@@ -114,6 +116,32 @@ public final class ArchitectureRules {
         .should()
         .dependOnClassesThat(kafkaSender)
         .as("only the outbox relay and retry setup may send to Kafka")
+        .allowEmptyShould(true);
+  }
+
+  /**
+   * Calls to other systems (Stripe, HTTP) are made by adapters: the inner layers see only their own
+   * ports.
+   */
+  public static ArchRule outboundClientsOnlyInInfrastructure(String basePackage) {
+    DescribedPredicate<JavaClass> outboundClient =
+        resideInAnyPackage(
+                "com.stripe..",
+                "java.net.http..",
+                "org.apache.hc..",
+                "okhttp3..",
+                "org.springframework.http.client..",
+                "org.springframework.web.client..",
+                "org.springframework.web.reactive.function.client..",
+                "org.springframework.web.service..",
+                "org.springframework.cloud.openfeign..")
+            .or(assignableTo("java.net.URLConnection"));
+    return noClasses()
+        .that()
+        .resideOutsideOfPackage(subPackages(basePackage, INFRASTRUCTURE))
+        .should()
+        .dependOnClassesThat(outboundClient)
+        .as("only infrastructure calls other systems")
         .allowEmptyShould(true);
   }
 

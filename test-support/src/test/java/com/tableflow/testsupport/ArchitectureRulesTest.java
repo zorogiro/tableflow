@@ -57,6 +57,12 @@ class ArchitectureRulesTest {
                 "SendsViaReplyAnnotation",
                 "ViolatingApplication"),
             offenders(
+                ArchitectureRules::outboundClientsOnlyInInfrastructure,
+                "ApplicationUsesStripe",
+                "ApiUsesRestClient",
+                "ApiUsesUrlConnection",
+                "DomainUsesHttpClient"),
+            offenders(
                 ArchitectureRules::domainFreeOfWebTypes,
                 "DomainUsesHttp",
                 "DomainUsesWebClient",
@@ -97,7 +103,7 @@ class ArchitectureRulesTest {
 
   @Test
   void all_anyBasePackage_returnsEveryRule() {
-    assertThat(ArchitectureRules.all(CLEAN)).hasSize(5);
+    assertThat(ArchitectureRules.all(CLEAN)).hasSize(6);
   }
 
   @Test

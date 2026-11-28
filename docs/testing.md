@@ -72,6 +72,7 @@ Each service has an `ArchitectureTest` using `ArchitectureRules` from
 | `layersDependInwards` | `api` → `application` → `domain`; nothing depends on `api` or `infrastructure` |
 | `kafkaOnlyInInfrastructure` | nothing outside `infrastructure` depends on Kafka |
 | `kafkaProducersOnlyInOutbox` | only `infrastructure.outbox` and `infrastructure.retry` may send, `@SendTo` included; business code writes to the outbox |
+| `outboundClientsOnlyInInfrastructure` | only `infrastructure` uses Stripe, HTTP clients or Feign |
 | `domainFreeOfWebTypes` | no HTTP or servlet types in `domain` |
 | `everyClassInALayer` | every class is in a layer under the service package, except the application class in that package |
 

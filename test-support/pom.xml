@@ -66,6 +66,13 @@
             <artifactId>spring-kafka-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Only so that fixtures can break the "outbound clients in adapters" rule -->
+        <dependency>
+            <groupId>com.stripe</groupId>
+            <artifactId>stripe-java</artifactId>
+            <version>${stripe-java.version}</version>
+            <scope>test</scope>
+        </dependency>
         <!-- Only so that fixtures can break the "no web types in domain" rule -->
         <dependency>
             <groupId>org.springframework</groupId>
