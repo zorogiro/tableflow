@@ -82,6 +82,26 @@ class JdbcOutboxIT {
     assertThat(rowsOf(event.eventId())).isZero();
   }
 
+  /** Its topic would never be declared: the row would wait forever, holding back its order. */
+  @Test
+  void append_aTypeTheServiceDoesNotPublish_isRefused() {
+    var event =
+        new EventEnvelope<>(
+            UUID.randomUUID(),
+            "outbox.never-declared",
+            1,
+            Instant.now(),
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            new OutboxTestConfiguration.Sample("soup", 2));
+    var transaction = new TransactionTemplate(transactionManager);
+
+    assertThatThrownBy(() -> transaction.executeWithoutResult(status -> outbox.append(event, null)))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("outbox.never-declared");
+    assertThat(rowsOf(event.eventId())).isZero();
+  }
+
   private long rowsOf(UUID eventId) {
     return jdbc.queryForObject(
         "select count(*) from outbox_event where id = ?", Long.class, eventId);

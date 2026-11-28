@@ -58,16 +58,19 @@ spring:
         allow.auto.create.topics: false
     listener:
       ack-mode: manual_immediate
-    # The producer moves failed records to the retry and dead-letter topics: none may be lost.
+    # Publishes the outbox, and moves failed records to the retry and dead-letter topics: none may
+    # be lost.
     producer:
       acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         enable.idempotence: true
-        max.block.ms: ${KAFKA_MAX_BLOCK_MS:5000}
-        request.timeout.ms: ${KAFKA_REQUEST_TIMEOUT_MS:5000}
-        delivery.timeout.ms: ${KAFKA_DELIVERY_TIMEOUT_MS:10000}
+        # The relay waits inside a database transaction: keep every wait short. A retried or
+        # dead-lettered record that cannot be sent in time is simply delivered again.
+        max.block.ms: ${KAFKA_MAX_BLOCK_MS:2000}
+        request.timeout.ms: ${KAFKA_REQUEST_TIMEOUT_MS:3000}
+        delivery.timeout.ms: ${KAFKA_DELIVERY_TIMEOUT_MS:5000}
         # A failed record is copied with its failure in the headers, so the copy is larger
         # than the original; a copy that cannot be sent would hold the partition.
         max.request.size: 4194304
@@ -79,9 +82,10 @@ spring:
         default.api.timeout.ms: 5000
   task:
     scheduling:
-      # Retry back-off, the topic check and the clean-up must not wait for each other.
+      # Retry back-off, the topic check, the relay and the two clean-ups must not wait for each
+      # other.
       pool:
-        size: 3
+        size: 5
       shutdown:
         await-termination: true
         await-termination-period: 10s
@@ -145,6 +149,18 @@ tableflow:
       slow-after: ${STRIPE_BREAKER_SLOW_AFTER:5s}
       slow-rate: ${STRIPE_BREAKER_SLOW_RATE:80}
       open-for: ${STRIPE_BREAKER_OPEN_FOR:30s}
+  outbox:
+    relay-enabled: ${OUTBOX_RELAY_ENABLED:true}
+    poll-interval: ${OUTBOX_POLL_INTERVAL:200ms}
+    batch-size: ${OUTBOX_BATCH_SIZE:100}
+    # Above max.block.ms plus delivery.timeout.ms.
+    send-timeout: ${OUTBOX_SEND_TIMEOUT:8s}
+    retention: ${OUTBOX_RETENTION:7d}
+    cleanup-interval: ${OUTBOX_CLEANUP_INTERVAL:1h}
+    topics:
+      partitions: ${KAFKA_TOPIC_PARTITIONS:3}
+      replicas: ${KAFKA_TOPIC_REPLICAS:1}
+      retention: ${KAFKA_TOPIC_RETENTION:7d}
   messaging:
     topic-check-interval: ${TOPIC_CHECK_INTERVAL:30s}
     retry:

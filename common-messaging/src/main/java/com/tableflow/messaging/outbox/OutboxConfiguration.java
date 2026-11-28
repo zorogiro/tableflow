@@ -42,8 +42,12 @@ public class OutboxConfiguration {
   private static final String DEFAULT_MAX_BLOCK_MS = "60000";
 
   @Bean
-  JdbcOutbox outbox(JdbcTemplate jdbc, ObjectMapper objectMapper, PendingChanges pendingChanges) {
-    return new JdbcOutbox(jdbc, objectMapper, pendingChanges);
+  JdbcOutbox outbox(
+      JdbcTemplate jdbc,
+      ObjectMapper objectMapper,
+      PendingChanges pendingChanges,
+      PublishedTopics published) {
+    return new JdbcOutbox(jdbc, objectMapper, pendingChanges, published);
   }
 
   @Bean

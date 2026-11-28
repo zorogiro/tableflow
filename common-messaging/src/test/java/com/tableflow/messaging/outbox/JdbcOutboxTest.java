@@ -19,7 +19,12 @@ class JdbcOutboxTest {
   /** The change takes its row lock first, so the positions follow the order of transactions. */
   @Test
   void append_anEvent_writesPendingChangesBeforeTheRow() {
-    var outbox = new JdbcOutbox(jdbc, new OutboxTestConfiguration().objectMapper(), pendingChanges);
+    var outbox =
+        new JdbcOutbox(
+            jdbc,
+            new OutboxTestConfiguration().objectMapper(),
+            pendingChanges,
+            new OutboxTestConfiguration().publishedTopics());
     var event =
         new EventEnvelope<>(
             UUID.randomUUID(),

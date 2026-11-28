@@ -23,16 +23,28 @@ class JdbcOutbox implements Outbox {
   private final ObjectMapper objectMapper;
   private final PendingChanges pendingChanges;
 
-  JdbcOutbox(JdbcTemplate jdbc, ObjectMapper objectMapper, PendingChanges pendingChanges) {
+  private final PublishedTopics published;
+
+  JdbcOutbox(
+      JdbcTemplate jdbc,
+      ObjectMapper objectMapper,
+      PendingChanges pendingChanges,
+      PublishedTopics published) {
     this.jdbc = jdbc;
     this.objectMapper = objectMapper;
     this.pendingChanges = pendingChanges;
+    this.published = published;
   }
 
   /** Only inside the caller's transaction: on its own, an outbox row guarantees nothing. */
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void append(EventEnvelope<?> event, String requestId) {
+    // An undeclared topic is never created: the row would wait forever and hold back its order.
+    if (!published.names().contains(event.eventType())) {
+      throw new IllegalStateException(
+          "%s is not among the topics this service publishes".formatted(event.eventType()));
+    }
     pendingChanges.flush();
     jdbc.update(
         INSERT,
