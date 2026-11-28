@@ -1,4 +1,4 @@
-package com.tableflow.order.application;
+package com.tableflow.messaging.outbox;
 
 import com.tableflow.events.EventEnvelope;
 

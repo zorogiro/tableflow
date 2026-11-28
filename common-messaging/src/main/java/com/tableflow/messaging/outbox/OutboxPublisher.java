@@ -1,15 +1,13 @@
-package com.tableflow.order.infrastructure.outbox;
+package com.tableflow.messaging.outbox;
 
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CompletableFuture;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.stereotype.Component;
 
 /**
  * The only code in the service that sends to Kafka, and deliberately visible to this package alone.
  */
-@Component
 class OutboxPublisher {
 
   static final String CORRELATION_ID_HEADER = "correlationId";

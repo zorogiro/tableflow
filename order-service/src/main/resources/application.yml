@@ -135,11 +135,17 @@ tableflow:
     send-timeout: ${OUTBOX_SEND_TIMEOUT:8s}
     retention: ${OUTBOX_RETENTION:7d}
     cleanup-interval: ${OUTBOX_CLEANUP_INTERVAL:1h}
-    topic-check-interval: ${OUTBOX_TOPIC_CHECK_INTERVAL:30s}
     topics:
       partitions: ${KAFKA_TOPIC_PARTITIONS:3}
       replicas: ${KAFKA_TOPIC_REPLICAS:1}
       retention: ${KAFKA_TOPIC_RETENTION:7d}
+  messaging:
+    # How often missing topics are looked for, so that the service may start before Kafka.
+    topic-check-interval: ${OUTBOX_TOPIC_CHECK_INTERVAL:30s}
+  idempotency:
+    # Records of Idempotency-Keys, removed on the outbox's schedule.
+    retention: ${OUTBOX_RETENTION:7d}
+    cleanup-interval: ${OUTBOX_CLEANUP_INTERVAL:1h}
   table-tokens:
     lifetime: ${TABLE_TOKEN_LIFETIME:4h}
     # No defaults: the service refuses to start without a signing key (docs/local-dev.md).

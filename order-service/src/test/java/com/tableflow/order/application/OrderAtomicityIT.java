@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
+import com.tableflow.messaging.outbox.Outbox;
 import com.tableflow.order.application.security.CustomerPrincipal;
 import com.tableflow.order.domain.TableSession;
 import com.tableflow.testsupport.PostgresTestConfiguration;

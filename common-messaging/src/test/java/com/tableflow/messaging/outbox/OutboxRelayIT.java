@@ -1,23 +1,10 @@
-package com.tableflow.order.infrastructure.outbox;
+package com.tableflow.messaging.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.jayway.jsonpath.JsonPath;
-import com.tableflow.order.application.DiningTableRepository;
-import com.tableflow.order.application.MenuItemRepository;
-import com.tableflow.order.application.NewOrder;
-import com.tableflow.order.application.OrderService;
-import com.tableflow.order.application.OrderView;
-import com.tableflow.order.application.RestaurantRepository;
-import com.tableflow.order.application.TableSessionRepository;
-import com.tableflow.order.application.security.CustomerPrincipal;
-import com.tableflow.order.domain.DiningTable;
-import com.tableflow.order.domain.MenuItem;
-import com.tableflow.order.domain.Money;
-import com.tableflow.order.domain.Restaurant;
-import com.tableflow.order.domain.Station;
-import com.tableflow.order.domain.TableSession;
+import com.tableflow.events.EventEnvelope;
 import com.tableflow.testsupport.KafkaTestConfiguration;
 import com.tableflow.testsupport.PostgresTestConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -25,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Currency;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -48,19 +34,25 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** The scheduled relay against a real broker: what is published, and what never is. */
 @SpringBootTest(
-    properties = {"tableflow.outbox.relay-enabled=true", "spring.kafka.admin.auto-create=true"})
-@Import({PostgresTestConfiguration.class, KafkaTestConfiguration.class})
+    properties = {
+      "tableflow.outbox.relay-enabled=true",
+      "spring.kafka.admin.auto-create=true",
+      "spring.kafka.producer.properties.max.block.ms=2000",
+      "spring.kafka.producer.properties.request.timeout.ms=3000",
+      "spring.kafka.producer.properties.delivery.timeout.ms=5000"
+    })
+@Import({
+  PostgresTestConfiguration.class,
+  KafkaTestConfiguration.class,
+  OutboxTestConfiguration.class
+})
 // Otherwise the cached context keeps relaying, and takes rows that later tests look at.
 @DirtiesContext
 class OutboxRelayIT {
 
   private static final Duration LIMIT = Duration.ofSeconds(30);
 
-  @Autowired private OrderService orders;
-  @Autowired private RestaurantRepository restaurants;
-  @Autowired private DiningTableRepository tables;
-  @Autowired private TableSessionRepository sessions;
-  @Autowired private MenuItemRepository menu;
+  @Autowired private Outbox outbox;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private KafkaConnectionDetails kafka;
@@ -68,11 +60,11 @@ class OutboxRelayIT {
 
   private final List<ConsumerRecord<String, String>> received = new ArrayList<>();
   private Consumer<String, String> consumer;
-  private CustomerPrincipal customer;
-  private NewOrder request;
 
   @BeforeEach
-  void subscribeAndSeatACustomer() {
+  void subscribe() {
+    // Rows an interrupted earlier run left behind would be counted as waiting.
+    jdbc.update("delete from outbox_event where sent_at is null");
     consumer =
         new KafkaConsumer<>(
             Map.of(
@@ -85,24 +77,7 @@ class OutboxRelayIT {
                 "earliest"),
             new StringDeserializer(),
             new StringDeserializer());
-    consumer.subscribe(List.of("order.created"));
-
-    var currency = Currency.getInstance("EUR");
-    var restaurant =
-        restaurants.save(
-            Restaurant.register(UUID.randomUUID(), "Chez Relay", currency, Instant.now()));
-    var table =
-        tables.save(DiningTable.of(UUID.randomUUID(), restaurant, "R-" + UUID.randomUUID()));
-    var session = sessions.save(TableSession.open(UUID.randomUUID(), table, Instant.now()));
-    var item =
-        menu.save(
-            MenuItem.of(
-                UUID.randomUUID(),
-                restaurant,
-                new MenuItem.Details(
-                    "Soup", null, "Mains", Money.of("6.50", currency), Station.KITCHEN)));
-    customer = new CustomerPrincipal(restaurant.id(), table.id(), session.id());
-    request = new NewOrder(List.of(new NewOrder.Item(item.id(), 2)));
+    consumer.subscribe(List.of(OutboxTestConfiguration.TOPIC));
   }
 
   @AfterEach
@@ -111,52 +86,48 @@ class OutboxRelayIT {
   }
 
   @Test
-  void relay_committedOrder_publishesItsEventWithKeyAndHeaders() {
-    var order = place("committed");
+  void relay_committedEvent_isPublishedWithKeyAndHeaders() {
+    var event = append("committed");
 
-    var records = awaitRecordsOf(order);
+    var records = awaitRecordsOf(event);
 
     assertThat(records).singleElement();
     var record = records.getFirst();
-    var row = rowOf(order);
-    assertThat(record.key()).isEqualTo(order.id().toString());
+    var row = rowOf(event);
+    assertThat(record.key()).isEqualTo(event.correlationId().toString());
     assertThat(record.value()).isEqualTo(row.get("payload"));
-    assertThat(JsonPath.<String>read(record.value(), "$.eventType")).isEqualTo("order.created");
-    assertThat(JsonPath.<Integer>read(record.value(), "$.payload.totalMinorUnits")).isEqualTo(1300);
-    assertThat(header(record, "eventId")).isEqualTo(row.get("id").toString());
-    assertThat(header(record, "eventType")).isEqualTo("order.created");
-    assertThat(header(record, "correlationId")).isEqualTo(order.id().toString());
+    assertThat(JsonPath.<String>read(record.value(), "$.eventType"))
+        .isEqualTo(OutboxTestConfiguration.TOPIC);
+    assertThat(JsonPath.<Integer>read(record.value(), "$.payload.quantity")).isEqualTo(2);
+    assertThat(header(record, "eventId")).isEqualTo(event.eventId().toString());
+    assertThat(header(record, "eventType")).isEqualTo(OutboxTestConfiguration.TOPIC);
+    assertThat(header(record, "correlationId")).isEqualTo(event.correlationId().toString());
     assertThat(header(record, "requestId")).isEqualTo("req-committed");
-    await().atMost(LIMIT).until(() -> rowOf(order).get("sent_at") != null);
+    await().atMost(LIMIT).until(() -> rowOf(event).get("sent_at") != null);
   }
 
   @Test
-  void relay_rolledBackOrder_publishesNothing() {
-    var transaction = new TransactionTemplate(transactionManager);
-    OrderView rolledBack =
-        transaction.execute(
+  void relay_rolledBackEvent_isNeverPublished() {
+    var rolledBack = anEvent();
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(
             status -> {
-              var view = place("rolled-back");
+              outbox.append(rolledBack, "req-rolled-back");
               status.setRollbackOnly();
-              return view;
             });
-    // A later order proves the relay has run past the point where the first would have appeared.
-    var later = place("after-rollback");
+    // A later event proves the relay has run past the point where the first would have appeared.
+    var later = append("after-rollback");
 
     awaitRecordsOf(later);
 
-    assertThat(received).extracting(ConsumerRecord::key).doesNotContain(rolledBack.id().toString());
-    assertThat(
-            jdbc.queryForObject(
-                "select count(*) from outbox_event where aggregate_id = ?",
-                Long.class,
-                rolledBack.id()))
-        .isZero();
+    assertThat(received)
+        .extracting(ConsumerRecord::key)
+        .doesNotContain(rolledBack.correlationId().toString());
   }
 
   /**
    * Events that can never be sent, written first and more than a batch of them, must not hold up
-   * other orders.
+   * other events.
    */
   @Test
   void relay_unsendableBacklogLargerThanABatch_doesNotStopOtherTopics() {
@@ -170,7 +141,7 @@ class OutboxRelayIT {
         """,
         restaurant);
     try {
-      awaitRecordsOf(place("after-poison"));
+      awaitRecordsOf(append("after-poison"));
 
       await()
           .atMost(LIMIT)
@@ -194,22 +165,22 @@ class OutboxRelayIT {
 
   @Test
   void relay_publishedEvent_isNotSentAgain() {
-    var first = place("once");
+    var first = append("once");
     awaitRecordsOf(first);
     await().atMost(LIMIT).until(() -> rowOf(first).get("sent_at") != null);
 
-    // Further passes of the relay publish the next order, never the first one again.
-    awaitRecordsOf(place("second"));
-    awaitRecordsOf(place("third"));
+    // Further passes of the relay publish the next event, never the first one again.
+    awaitRecordsOf(append("second"));
+    awaitRecordsOf(append("third"));
 
     assertThat(received)
-        .filteredOn(record -> record.key().equals(first.id().toString()))
+        .filteredOn(record -> record.key().equals(first.correlationId().toString()))
         .hasSize(1);
   }
 
   @Test
   void metrics_afterPublishing_reportNothingWaiting() {
-    awaitRecordsOf(place("metrics"));
+    awaitRecordsOf(append("metrics"));
 
     await()
         .atMost(LIMIT)
@@ -220,12 +191,26 @@ class OutboxRelayIT {
             });
   }
 
-  private OrderView place(String name) {
-    return orders.place(customer, "relay-" + name + "-key", request, "req-" + name);
+  private EventEnvelope<OutboxTestConfiguration.Sample> append(String name) {
+    var event = anEvent();
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(status -> outbox.append(event, "req-" + name));
+    return event;
   }
 
-  private List<ConsumerRecord<String, String>> awaitRecordsOf(OrderView order) {
-    String key = order.id().toString();
+  private static EventEnvelope<OutboxTestConfiguration.Sample> anEvent() {
+    return new EventEnvelope<>(
+        UUID.randomUUID(),
+        OutboxTestConfiguration.TOPIC,
+        1,
+        Instant.now(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        new OutboxTestConfiguration.Sample("soup", 2));
+  }
+
+  private List<ConsumerRecord<String, String>> awaitRecordsOf(EventEnvelope<?> event) {
+    String key = event.correlationId().toString();
     await()
         .atMost(LIMIT)
         .until(
@@ -236,10 +221,9 @@ class OutboxRelayIT {
     return received.stream().filter(record -> record.key().equals(key)).toList();
   }
 
-  private Map<String, Object> rowOf(OrderView order) {
+  private Map<String, Object> rowOf(EventEnvelope<?> event) {
     return jdbc.queryForMap(
-        "select id, payload::text as payload, sent_at from outbox_event where aggregate_id = ?",
-        order.id());
+        "select payload::text as payload, sent_at from outbox_event where id = ?", event.eventId());
   }
 
   private static String header(ConsumerRecord<String, String> record, String name) {

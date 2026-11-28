@@ -1,4 +1,4 @@
-package com.tableflow.order.infrastructure.outbox;
+package com.tableflow.messaging.outbox;
 
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -8,13 +8,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
 
 /**
  * The relay's view of the outbox table. It deliberately reads across restaurants: it moves events
  * and shows them to no user (CLAUDE.md rule 5 concerns access to tenant data).
  */
-@Repository
 class OutboxRows {
 
   /**

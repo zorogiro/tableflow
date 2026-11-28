@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 class ArchitectureTest {
 
   /**
-   * The rules of a service do not scan this library (ADR 0011): only its retry and, later, outbox
-   * packages may hold anything that sends.
+   * The rules of a service do not scan this library (ADR 0011): only its retry and outbox packages
+   * may hold anything that sends.
    */
   @Test
   void onlyTheSendingPackages_maySendToKafka() {

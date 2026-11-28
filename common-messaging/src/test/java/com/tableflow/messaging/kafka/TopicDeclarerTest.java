@@ -1,4 +1,4 @@
-package com.tableflow.messaging.retry;
+package com.tableflow.messaging.kafka;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.mock;

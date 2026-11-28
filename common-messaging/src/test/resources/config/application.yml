@@ -4,5 +4,17 @@ spring:
   sql:
     init:
       mode: always
-      # The table the library expects each service's migrations to create.
-      schema-locations: classpath:processed-event.sql
+      # The tables the library expects each service's migrations to create.
+      schema-locations: classpath:processed-event.sql,classpath:outbox-event.sql
+# Read only by tests that import the outbox. Those that need the relay switch it on.
+tableflow.outbox:
+  relay-enabled: false
+  poll-interval: 200ms
+  batch-size: 100
+  send-timeout: 8s
+  retention: 7d
+  cleanup-interval: 1h
+  topics:
+    partitions: 3
+    replicas: 1
+    retention: 7d

@@ -1,5 +1,6 @@
 package com.tableflow.order.application;
 
+import com.tableflow.messaging.outbox.Outbox;
 import com.tableflow.order.application.security.CustomerPrincipal;
 import com.tableflow.order.domain.BusinessRuleException;
 import com.tableflow.order.domain.DiningTable;

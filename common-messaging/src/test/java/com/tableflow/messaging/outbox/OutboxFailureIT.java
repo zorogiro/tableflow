@@ -1,18 +1,7 @@
-package com.tableflow.order.infrastructure.outbox;
+package com.tableflow.messaging.outbox;
 
-import static com.tableflow.order.domain.Fixtures.aMenuItem;
-import static com.tableflow.order.domain.Fixtures.aRestaurant;
-import static com.tableflow.order.domain.Fixtures.aTable;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.tableflow.order.application.DiningTableRepository;
-import com.tableflow.order.application.MenuItemRepository;
-import com.tableflow.order.application.NewOrder;
-import com.tableflow.order.application.OrderService;
-import com.tableflow.order.application.RestaurantRepository;
-import com.tableflow.order.application.TableSessionRepository;
-import com.tableflow.order.application.security.CustomerPrincipal;
-import com.tableflow.order.domain.TableSession;
 import com.tableflow.testsupport.PostgresTestConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
@@ -22,6 +11,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,13 +32,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ExtendWith(OutputCaptureExtension.class)
 @SpringBootTest(
     properties = {
-      "KAFKA_BOOTSTRAP_SERVERS=localhost:1",
-      "KAFKA_MAX_BLOCK_MS=500",
-      "KAFKA_REQUEST_TIMEOUT_MS=500",
-      "KAFKA_DELIVERY_TIMEOUT_MS=1000",
-      "OUTBOX_SEND_TIMEOUT=2s"
+      "spring.kafka.bootstrap-servers=localhost:1",
+      "spring.kafka.admin.auto-create=false",
+      "spring.kafka.admin.fail-fast=false",
+      "spring.kafka.producer.properties.max.block.ms=500",
+      "spring.kafka.producer.properties.request.timeout.ms=500",
+      "spring.kafka.producer.properties.delivery.timeout.ms=1000",
+      "tableflow.outbox.send-timeout=2s"
     })
-@Import(PostgresTestConfiguration.class)
+@Import({PostgresTestConfiguration.class, OutboxTestConfiguration.class})
 class OutboxFailureIT {
 
   @Autowired private OutboxRelay relay;
@@ -57,13 +49,13 @@ class OutboxFailureIT {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private MeterRegistry meters;
   @Autowired private PlatformTransactionManager transactionManager;
-  @Autowired private OrderService orders;
-  @Autowired private RestaurantRepository restaurants;
-  @Autowired private DiningTableRepository tables;
-  @Autowired private TableSessionRepository sessions;
-  @Autowired private MenuItemRepository menu;
-
   private TransactionTemplate transaction;
+
+  /** What is left unsent here, a later relay on this database could not send. */
+  @AfterEach
+  void removeUnsentRows() {
+    jdbc.update("delete from outbox_event where sent_at is null");
+  }
 
   /** These tests need to know every unsent row, in a database that is reused between runs. */
   @BeforeEach
@@ -193,14 +185,15 @@ class OutboxFailureIT {
   @Test
   void claim_topicLeftOut_passesOverItsRowsAndTheOrdersTheyHead() {
     UUID blocked = UUID.randomUUID();
-    insert(blocked, "order.cancelled", Instant.now(), null);
+    insert(blocked, "outbox.left-out-a", Instant.now(), null);
     insert(blocked, Instant.now(), null);
-    insert(UUID.randomUUID(), "refund.completed", Instant.now(), null);
+    insert(UUID.randomUUID(), "outbox.left-out-b", Instant.now(), null);
     UUID other = insert(UUID.randomUUID(), Instant.now(), null);
 
     List<OutboxRows.Pending> claimed =
         transaction.execute(
-            status -> rows.claim(10, Instant.now(), Set.of("order.cancelled", "refund.completed")));
+            status ->
+                rows.claim(10, Instant.now(), Set.of("outbox.left-out-a", "outbox.left-out-b")));
 
     assertThat(claimed).extracting(OutboxRows.Pending::eventId).containsExactly(other);
   }
@@ -250,7 +243,7 @@ class OutboxFailureIT {
         insert into outbox_event
             (id, restaurant_id, aggregate_id, event_type, event_version, payload,
              occurred_at, sent_at)
-        select gen_random_uuid(), gen_random_uuid(), ?, 'order.created', 1, '{}'::jsonb, ?, ?
+        select gen_random_uuid(), gen_random_uuid(), ?, 'outbox.sample', 1, '{}'::jsonb, ?, ?
           from generate_series(1, ?)
         """,
         order,
@@ -266,37 +259,6 @@ class OutboxFailureIT {
         .isZero();
   }
 
-  /** A record removed too early would let a retried request create a second order. */
-  @Test
-  void cleanup_idempotencyRecords_removesOnlyThoseOlderThanTheRetention() {
-    UUID expired = placeOrder("cleanup-expired-key");
-    UUID recent = placeOrder("cleanup-recent-key");
-    jdbc.update(
-        "update order_idempotency set created_at = ? where order_id = ?",
-        Timestamp.from(Instant.now().minus(8, ChronoUnit.DAYS)),
-        expired);
-
-    cleanup.removeIdempotencyRecords();
-
-    assertThat(keysOf(expired)).isZero();
-    assertThat(keysOf(recent)).isEqualTo(1);
-  }
-
-  private UUID placeOrder(String key) {
-    var restaurant = restaurants.save(aRestaurant());
-    var table = tables.save(aTable(restaurant));
-    var session = sessions.save(TableSession.open(UUID.randomUUID(), table, Instant.now()));
-    var item = menu.save(aMenuItem(restaurant).build());
-    var customer = new CustomerPrincipal(restaurant.id(), table.id(), session.id());
-    var request = new NewOrder(List.of(new NewOrder.Item(item.id(), 1)));
-    return orders.place(customer, key, request, "req").id();
-  }
-
-  private long keysOf(UUID orderId) {
-    return jdbc.queryForObject(
-        "select count(*) from order_idempotency where order_id = ?", Long.class, orderId);
-  }
-
   private List<UUID> claim(int limit) {
     return transaction.execute(status -> rows.claim(limit, Instant.now(), Set.of())).stream()
         .map(OutboxRows.Pending::eventId)
@@ -308,7 +270,7 @@ class OutboxFailureIT {
   }
 
   private UUID insert(UUID aggregate, Instant occurredAt, Instant sentAt) {
-    return insert(aggregate, "order.created", occurredAt, sentAt);
+    return insert(aggregate, OutboxTestConfiguration.TOPIC, occurredAt, sentAt);
   }
 
   private UUID insert(UUID aggregate, String type, Instant occurredAt, Instant sentAt) {
@@ -335,7 +297,7 @@ class OutboxFailureIT {
         """
         insert into outbox_event
             (id, restaurant_id, aggregate_id, event_type, event_version, payload, occurred_at)
-        select gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'order.created', 1,
+        select gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'outbox.sample', 1,
                '{}'::jsonb, now()
           from generate_series(1, ?)
         """,

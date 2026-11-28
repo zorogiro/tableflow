@@ -63,6 +63,13 @@ Services switch the listeners off in tests; a consumer test switches them on and
 duplicate delivery, an unreadable record that must not block its partition, a
 retried failure, and the events that can arrive out of order for it.
 
+## Outbox
+The writer and relay are tested in `common-messaging` (failures, ordering,
+competing relays, clean-up, a real broker) on a copy of the table,
+`src/test/resources/outbox-event.sql`. Keep it in step with the services'
+migrations. A service with an outbox tests on its own schema that an event is
+published after the commit and not after a rollback (`OrderOutboxIT`).
+
 ## Architecture tests
 Each service has an `ArchitectureTest` using `ArchitectureRules` from
 `test-support`:

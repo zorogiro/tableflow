@@ -1,4 +1,4 @@
-package com.tableflow.order.infrastructure.outbox;
+package com.tableflow.messaging.outbox;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -14,12 +14,12 @@ import org.springframework.validation.annotation.Validated;
  * @param sendTimeout time budget of a pass for sending and awaiting acknowledgements; longer than
  *     the producer's longest block plus its delivery timeout, so that an event sent after one slow
  *     send is normally not still in flight, and sent again, when the budget ends
- * @param retention how long published rows and idempotency records are kept
+ * @param retention how long published rows are kept
  * @param topics settings of the topics this service declares
  */
 @Validated
 @ConfigurationProperties("tableflow.outbox")
-public record OutboxProperties(
+record OutboxProperties(
     @Min(1) @Max(1000) int batchSize,
     @NotNull Duration sendTimeout,
     @NotNull Duration retention,
@@ -30,7 +30,7 @@ public record OutboxProperties(
 
   static final Duration SHORTEST_SEND_TIMEOUT = Duration.ofMillis(100);
 
-  /** Idempotency records must outlive the longest session token. */
+  /** Long enough to look into a delivery problem after the fact. */
   static final Duration SHORTEST_RETENTION = Duration.ofDays(1);
 
   public OutboxProperties {
@@ -61,6 +61,5 @@ public record OutboxProperties(
     }
   }
 
-  public record Topics(
-      @Min(1) int partitions, @Min(1) short replicas, @NotNull Duration retention) {}
+  record Topics(@Min(1) int partitions, @Min(1) short replicas, @NotNull Duration retention) {}
 }

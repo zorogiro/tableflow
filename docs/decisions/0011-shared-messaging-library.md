@@ -16,7 +16,10 @@ contract between services, without framework code.
 
 - T11 adds the consumer side: envelope reading, processed events, the retry topic
   policy and topic declaration.
-- T13 moves the outbox relay there, when a second service needs it.
+- T13 moves the outbox writer and relay there, when a second service needs them.
+  The writer uses plain SQL on the connection of the caller's transaction. Each
+  service supplies `PendingChanges`, which flushes what JPA still holds, so that
+  the changed record is locked before its event gets a position.
 - Each service still owns its tables: the library expects them, the service's own
   migrations create them.
 - A service switches a part on explicitly (`@Import`), nothing is automatic.

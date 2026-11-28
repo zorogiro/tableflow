@@ -1,4 +1,4 @@
-package com.tableflow.order.infrastructure.outbox;
+package com.tableflow.messaging.outbox;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -15,7 +15,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -28,7 +27,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  * the failed one is retried with growing pauses. A topic that does not answer is left out of the
  * rest of the pass, so that its backlog cannot crowd out the other topics.
  */
-@Component
 class OutboxRelay {
 
   static final Duration FIRST_RETRY_DELAY = Duration.ofSeconds(1);

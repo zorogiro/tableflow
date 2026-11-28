@@ -1,4 +1,4 @@
-package com.tableflow.order.infrastructure.outbox;
+package com.tableflow.messaging.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -26,7 +26,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.kafka.KafkaException;
-import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /** Partial failures within a batch, which a real broker will not produce on demand. */
@@ -200,7 +199,7 @@ class OutboxRelayTest {
   @Test
   void scheduler_fullBatches_drainsUntilOneIsNotFull() {
     var draining = mock(OutboxRelay.class);
-    var scheduler = schedulerFor(draining, mock(KafkaAdmin.class));
+    var scheduler = schedulerFor(draining);
     when(draining.publishBatch()).thenReturn(3, 3, 1);
 
     scheduler.publishPending();
@@ -211,31 +210,13 @@ class OutboxRelayTest {
   @Test
   void scheduler_shuttingDown_stopsDrainingAfterTheCurrentBatch() {
     var draining = mock(OutboxRelay.class);
-    var scheduler = schedulerFor(draining, mock(KafkaAdmin.class));
+    var scheduler = schedulerFor(draining);
     when(draining.publishBatch()).thenReturn(3);
     scheduler.stop();
 
     scheduler.publishPending();
 
     verify(draining, times(1)).publishBatch();
-  }
-
-  @Test
-  void scheduler_declareTopics_asksForTheMissingOnesAgain() {
-    var admin = mock(KafkaAdmin.class);
-
-    schedulerFor(mock(OutboxRelay.class), admin).declareTopics();
-
-    verify(admin).initialize();
-  }
-
-  @Test
-  void scheduler_declareTopicsWhileKafkaIsDown_doesNotThrow() {
-    var admin = mock(KafkaAdmin.class);
-    when(admin.initialize()).thenThrow(new IllegalStateException("no broker"));
-    var scheduler = schedulerFor(mock(OutboxRelay.class), admin);
-
-    assertThatCode(scheduler::declareTopics).doesNotThrowAnyException();
   }
 
   @Test
@@ -284,8 +265,8 @@ class OutboxRelayTest {
         mock(PlatformTransactionManager.class));
   }
 
-  private static OutboxScheduler schedulerFor(OutboxRelay relay, KafkaAdmin admin) {
-    return new OutboxScheduler(relay, properties(Duration.ofSeconds(1), Duration.ofDays(7)), admin);
+  private static OutboxScheduler schedulerFor(OutboxRelay relay) {
+    return new OutboxScheduler(relay, properties(Duration.ofSeconds(1), Duration.ofDays(7)));
   }
 
   private void claimed(OutboxRows.Pending... pending) {

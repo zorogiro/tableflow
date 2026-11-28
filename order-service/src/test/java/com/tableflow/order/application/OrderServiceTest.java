@@ -14,6 +14,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.tableflow.messaging.outbox.Outbox;
 import com.tableflow.order.application.security.CustomerPrincipal;
 import com.tableflow.order.domain.BusinessRuleException;
 import com.tableflow.order.domain.MenuItem;

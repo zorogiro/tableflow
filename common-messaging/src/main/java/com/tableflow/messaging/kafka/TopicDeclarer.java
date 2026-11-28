@@ -1,13 +1,14 @@
-package com.tableflow.messaging.retry;
+package com.tableflow.messaging.kafka;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
  * Creates the declared topics that are missing. Spring does this once, at startup; without
- * repeating it, a service started while Kafka was down would have no retry topics to send to.
+ * repeating it, a service started while Kafka was down would have no topics to send to.
  */
 class TopicDeclarer {
 
@@ -35,7 +36,9 @@ class TopicDeclarer {
     try {
       admin.initialize();
     } catch (RuntimeException e) {
-      log.warn("Cannot check the topics: {}", e.toString());
+      // As text: a trailing exception would be logged with its whole stack trace.
+      String cause = NestedExceptionUtils.getMostSpecificCause(e).toString();
+      log.warn("Cannot check the topics: {}", cause);
     }
   }
 }
