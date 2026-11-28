@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: common-messaging
+  sql:
+    init:
+      mode: always
+      # The table the library expects each service's migrations to create.
+      schema-locations: classpath:processed-event.sql

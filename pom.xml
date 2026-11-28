@@ -21,6 +21,7 @@
     <modules>
         <module>common-events</module>
         <module>test-support</module>
+        <module>common-messaging</module>
         <module>config-server</module>
         <module>discovery-server</module>
         <module>gateway</module>
@@ -102,6 +103,11 @@
             <dependency>
                 <groupId>com.tableflow</groupId>
                 <artifactId>test-support</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tableflow</groupId>
+                <artifactId>common-messaging</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

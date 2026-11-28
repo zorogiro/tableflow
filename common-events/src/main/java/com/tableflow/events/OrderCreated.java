@@ -22,7 +22,8 @@ public record OrderCreated(
     UUID sessionId,
     long totalMinorUnits,
     String currency,
-    List<Line> lines) {
+    List<Line> lines)
+    implements OrderEvent {
 
   public static final String TYPE = "order.created";
   public static final int VERSION = 1;
